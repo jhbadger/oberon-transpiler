@@ -86,6 +86,12 @@
     (WHICH-DO-YOU-MEAN-1 "Which do you mean, ")
     (WHICH-DO-YOU-MEAN-2 "?")
 
+    ;"Used when one noun in a list of several is ambiguous, such as WEAR HOODIE
+      AND SKIRT with two skirts about:
+        You'll need to say which one you mean: the long skirt or the pleated skirt."
+    (WHICH-IN-LIST-1 "You'll need to say which one you mean: ")
+    (WHICH-IN-LIST-2 ".")
+
     (NOT-AN-OPTION "That wasn't an option.")
     (SUCCESS-PARTIAL "That narrowed it down a little. ")
     (TRY-REPHRASING " Try rephrasing the command.")

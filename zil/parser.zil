@@ -2799,6 +2799,31 @@ Returns:
              <OR <FSET? .OBJ ,OPENBIT>
                  <FSET? .OBJ ,TRANSBIT>>>>>
 
+;"Narrows the matches for one noun in a list of several nouns, which
+are stored in OUT after position ONOUT, up to the count in OUT's first byte.
+Prefers matches that have the syntax's FIND flag (FB). If more than one match
+is still left, tells the player to say which one was meant.
+
+Returns:
+  The new end of the list, or 0 if the player was asked to choose."
+<ROUTINE NARROW-LIST-MATCHES (OUT ONOUT FB "AUX" (NOUT <GETB .OUT 0>) (CNT .ONOUT))
+    <COND (<AND <G? .FB 0> <L? .FB 255>>
+           <DO (K <+ .ONOUT 1> .NOUT)
+               <COND (<FSET? <GET/B .OUT .K> .FB>
+                      <SET CNT <+ .CNT 1>>
+                      <PUT/B .OUT .CNT <GET/B .OUT .K>>)>>
+           <COND (<G? .CNT .ONOUT> <SET NOUT .CNT>)>)>
+    <COND (<G? <- .NOUT .ONOUT> 1>
+           <SET CNT <- .NOUT .ONOUT>>
+           <DO (K 1 .CNT)
+               <PUT/B .OUT .K <GET/B .OUT <+ .ONOUT .K>>>>
+           <PUTB .OUT 0 .CNT>
+           <TELL <LIBRARY-MESSAGE ORPHANING WHICH-IN-LIST-1>>
+           <LIST-OBJECTS .OUT <> <+ ,L-PRSTABLE ,L-THE ,L-OR>>
+           <TELL <LIBRARY-MESSAGE ORPHANING WHICH-IN-LIST-2> CR>
+           <RETURN 0>)>
+    .NOUT>
+
 ;"Attempts to find one or more objects in scope, given a noun phrase that
 describes them and a set of search options.
 
@@ -2921,6 +2946,18 @@ Returns:
                                             <TRACE 4 "[accepted]" CR>
                                             <SET NOUT <+ .NOUT 1>>
                                             <PUT/B .OUT .NOUT .I>)>)>>)>
+                   ;"In a list of several nouns (WEAR HOODIE AND SKIRT), narrow each
+                     ambiguous noun on its own (F is T only when it matched in scope)."
+                   <COND (<AND <=? .F T>
+                               <G? .NY 1>
+                               <N=? .MODE ,MCM-ALL>
+                               <NOT <OBJSPEC-QUANT .SPEC>>
+                               <G? <- .NOUT .ONOUT> 1>>
+                          <PUTB .OUT 0 .NOUT>
+                          <SET NOUT <NARROW-LIST-MATCHES .OUT .ONOUT <DECODE-FINDBIT .OBITS>>>
+                          <COND (<0? .NOUT>
+                                 <TRACE-OUT>
+                                 <RFALSE>)>)>
                    ;"Look for a pseudo-object if we didn't find a real one."
                    <COND (<AND <NOT .F>
                                <BTST .BITS ,SF-ON-GROUND>

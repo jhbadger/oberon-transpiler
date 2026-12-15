@@ -2206,6 +2206,13 @@ BEGIN
     IF IsStatementBuiltin(headName) THEN
       RETURN CompileStmt(z, TRUE, opText)
 
+    ELSIF ((headName = "SAVE") OR (headName = "RESTORE")) & (ZilModel.zversion >= 4) THEN
+      (* V4+ SAVE/RESTORE store their result (SAVE: 0 failed, 1 saved,
+         2 just restored), so keep the real value rather than a 0/1 *)
+      W("	"); W(headName); W(" >STACK"); WLn;
+      Strings.Copy("STACK", opText);
+      RETURN TRUE
+
     ELSIF IsPredicateBuiltin(headName) THEN
       (* Materialise the branch as a value ON THE STACK, the same shape
          COND uses, rather than in a temporary: a routine has only fifteen
@@ -2572,9 +2579,14 @@ BEGIN
     ELSIF (headName = "SAVE") OR (headName = "RESTORE") OR (headName = "VERIFY")
           OR (headName = "ORIGINAL?") OR (headName = "RESTART") THEN
       (* V1-3 branch instructions with no operands: save/restore report
-         success by branching rather than by storing (V5 stores instead, and
-         V5 isn't emitted). *)
-      EmitPredInstr(headName, "", "", label, polarity);
+         success by branching rather than by storing. From V4 on SAVE and
+         RESTORE store a result instead (0 = failed), so test that. *)
+      IF ((headName = "SAVE") OR (headName = "RESTORE")) & (ZilModel.zversion >= 4) THEN
+        W("	"); W(headName); W(" >STACK"); WLn;
+        EmitPredInstr("ZERO?", "STACK", "", label, ~polarity)
+      ELSE
+        EmitPredInstr(headName, "", "", label, polarity)
+      END;
       RETURN TRUE
 
     ELSIF headName = "BTST" THEN
@@ -3229,6 +3241,12 @@ BEGIN
       RETURN TRUE
     END;
 
+    (* V4+ SAVE/RESTORE store their result straight into the destination *)
+    IF ((headName = "SAVE") OR (headName = "RESTORE")) & (ZilModel.zversion >= 4) THEN
+      W("	"); W(headName); W(" >"); W(dest); WLn;
+      RETURN TRUE
+    END;
+
     (* a predicate materialises into the destination *)
     IF IsPredicateBuiltin(headName) THEN
       NewLabel(endLabel);
@@ -3878,8 +3896,9 @@ BEGIN
       blockHasReturn[nBlocks] := TRUE;
       INC(nBlocks);
 
-      FixText(MaxProps() + 1, numText);
-      W("	SET '"); W(targetName); W(","); W(numText); WLn;
+      (* start one above the HIGHEST direction, not the highest property:
+         a PROPDEF'd property can be numbered above the directions *)
+      W("	SET '"); W(targetName); W(",HIGH-DIRECTION"); WLn;
       W(againLabel); W(":"); WLn;
       W("	DLESS? '"); W(targetName); W(",LOW-DIRECTION /"); W(retLabel); WLn;
       W("	GETPT "); W(opText); W(","); W(targetName);
@@ -5293,6 +5312,21 @@ BEGIN
     IF num > MaxProps() THEN num := MaxProps() END;
     FixText(num, text);
     W("	LOW-DIRECTION="); W(text); WLn;
+    (* HIGH-DIRECTION is one above the largest direction property number:
+       where MAP-DIRECTIONS starts its count down. PROPDEF'd properties can
+       be numbered above the directions, so this is not MaxProps+1. *)
+    num := 0;
+    j := 0;
+    WHILE j < ZilModel.nDirections DO
+      IF ZilModel.directions[j].kind = ZilObj.KAtom THEN
+        k := FindPropIdx(ZilModel.directions[j].atomText);
+        IF (k >= 0) & (MaxProps() - k > num) THEN num := MaxProps() - k END
+      END;
+      INC(j)
+    END;
+    IF num = 0 THEN num := MaxProps() END;
+    FixText(num + 1, text);
+    W("	HIGH-DIRECTION="); W(text); WLn;
     WLn
   END;
 
