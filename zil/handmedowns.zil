@@ -140,8 +140,91 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
           (T <TELL N .THOU "," N .REST "00 yen">)>>
 
 ;"==========================================================================="
+;" Status line: room, day and time, money, score"
+;"==========================================================================="
+
+<CONSTANT SHORT-DAYS
+    <LTABLE (PURE) "Mon" "Tue" "Wed" "Thu" "Fri" "Sat" "Sun">>
+
+;"The clock, in minutes after midnight, worked out from the phase of the day:
+  morning is 8 am; the day runs 9 am to 6 pm (60 turns), the evening 6 pm to
+  9 pm (30 turns), and the night 9 pm to midnight (40 turns). Rounded down to
+  five minutes, so it doesn't tick oddly."
+<ROUTINE CLOCK-MINUTES ("AUX" M)
+    <COND (<==? ,PHASE ,PH-MORNING> <SET M 480>)
+          (<==? ,PHASE ,PH-DAY> <SET M <+ 540 <* ,PHASE-TURNS 9>>>)
+          (<==? ,PHASE ,PH-EVENING> <SET M <+ 1080 <* ,PHASE-TURNS 6>>>)
+          (T <SET M <+ 1260 </ <* ,PHASE-TURNS 9> 2>>>)>
+    <COND (<G? .M 1439> <SET M 1439>)>
+    <- .M <MOD .M 5>>>
+
+<ROUTINE PRINT-CLOCK ("AUX" M H)
+    <SET M <CLOCK-MINUTES>>
+    <SET H </ .M 60>>
+    <SET M <MOD .M 60>>
+    <COND (<0? <MOD .H 12>> <TELL "12">)
+          (T <TELL N <MOD .H 12>>)>
+    <TELL ":">
+    <COND (<L? .M 10> <TELL "0">)>
+    <TELL N .M>
+    <COND (<L? .H 12> <TELL " am">) (T <TELL " pm">)>>
+
+<ROUTINE PRINT-STATUS-DAY ("AUX" D)
+    <SET D ,DAY>
+    <COND (<G? .D 7> <SET D 7>)>
+    <TELL <GET ,SHORT-DAYS .D> " ">
+    <PRINT-CLOCK>>
+
+;"Money, short form: 3,000 yen"
+<ROUTINE PRINT-STATUS-YEN ("AUX" (Y ,YEN))
+    <COND (<0? .Y> <TELL "0 yen">)
+          (<L? .Y 10> <TELL N .Y "00 yen">)
+          (T <TELL N </ .Y 10> "," N <MOD .Y 10> "00 yen">)>>
+
+<STATUS-LINE-SECTION HMD-DAY
+    (JUSTIFY LEFT)
+    (WIDTH 14)
+    (CONTENT <PRINT-STATUS-DAY>)>
+
+<STATUS-LINE-SECTION HMD-YEN
+    (JUSTIFY LEFT)
+    (WIDTH 12)
+    (CONTENT <PRINT-STATUS-YEN>)>
+
+<STATUS-LINE-SECTION HMD-SCORE
+    (JUSTIFY LEFT)
+    (WIDTH 10)
+    (CONTENT <TELL "Score: " N ,SCORE>)>
+
+;"Wide screens get everything; narrower ones drop the score, then the money"
+<STATUS-LINE HMD
+    (WHEN <G=? .WIDTH 70>)
+    (SECTION LOCATION)
+    (SECTION HMD-DAY)
+    (SECTION HMD-YEN)
+    (SECTION HMD-SCORE)>
+
+<STATUS-LINE HMD
+    (WHEN <AND <G=? .WIDTH 56> <L? .WIDTH 70>>)
+    (SECTION LOCATION)
+    (SECTION HMD-DAY)
+    (SECTION HMD-YEN)>
+
+<STATUS-LINE HMD
+    (WHEN <L? .WIDTH 56>)
+    (SECTION LOCATION)
+    (SECTION HMD-DAY)>
+
+;"==========================================================================="
 ;" Verbs"
 ;"==========================================================================="
+
+;"Let WEAR and TAKE OFF handle several garments at once (WEAR HOODIE AND SKIRT).
+  These are defined after the library's versions, so the parser prefers them."
+<SYNTAX WEAR OBJECT (FIND WEARBIT) (MANY HAVE TAKE) = V-WEAR>
+<SYNTAX PUT ON OBJECT (FIND WEARBIT) (MANY HAVE TAKE) = V-WEAR>
+<SYNTAX UNWEAR OBJECT (FIND WORNBIT) (MANY HAVE HELD CARRIED) = V-UNWEAR>
+<SYNTAX TAKE OFF OBJECT (FIND WORNBIT) (MANY HAVE HELD CARRIED) = V-UNWEAR>
 
 <SYNTAX TALK TO OBJECT (FIND PERSONBIT) = V-TALK-TO>
 <SYNTAX TALK WITH OBJECT (FIND PERSONBIT) = V-TALK-TO>
@@ -243,6 +326,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
           (<==? ,HERE ,YOUR-ROOM> <TELL "You sit on the edge of the bed for a minute, looking at the dresser. The dresser looks back." CR>)
           (<==? ,HERE ,FLAT> <TELL "You sit on a cushion at the low table. Mika's toast crumbs are everywhere." CR>)
           (<==? ,HERE ,MAID-CAFE> <TELL "You sit at a little table with a lace cloth. A maid puts down a menu with a heart on it. (You could BUY OMURICE.)" CR>)
+          (<==? ,HERE ,CAFETERIA> <TELL "You sit on a plastic chair at one of the long tables. (You could BUY CURRY.)" CR>)
           (<==? ,HERE ,PARK> <TELL "You sit on a bench under the cherry trees, and petals settle in your hair." CR>)
           (<==? ,HERE ,ARCADE> <TELL "You slide into a seat at the STARFALL: ARENA cabinet. (PLAY it?)" CR>)
           (<==? ,HERE ,CHEM-LAB> <TELL "You perch on a lab stool. Kuroda looks at you as if you were an unlabelled flask." CR>)
@@ -256,16 +340,21 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
           (<FSET? ,PRSO ,PERSONBIT> <TELL "That would be a very forward way to make friends." CR>)
           (T <TELL "You can't sit on " T ,PRSO "." CR>)>>
 
-<GLOBAL SAT-DAY 0>
+;"Which lecture you last sat down for: day * 2, plus 1 for the afternoon one"
+<GLOBAL SAT-LECTURE 0>
 
-<ROUTINE SIT-IN-SEAT ()
+<ROUTINE SIT-IN-SEAT ("AUX" (L <+ <* ,DAY 2> <AFTERNOON-LECTURE?>>))
     <COND (<N==? ,HERE ,LECTURE-HALL> <TELL "Your seat is in the lecture hall." CR>)
-          (<==? ,SAT-DAY ,DAY>
-           <TELL "You're in your seat already, more or less. Dr. Ishida is still going." CR>)
+          (<==? ,SAT-LECTURE .L>
+           <TELL "You're in your seat already, more or less. ">
+           <COND (<1? <AFTERNOON-LECTURE?>> <TELL "Professor Hayashi has moved on to another whiteboard." CR>)
+                 (T <TELL "Dr. Ishida is still going." CR>)>)
           (T
-           <SETG SAT-DAY ,DAY>
+           <SETG SAT-LECTURE .L>
            <TELL "You slide into your usual seat in the fourth row, the one with FRAG scratched into the desk, which you did in first term and have never admitted to.">
-           <COND (<AND <IN? ,KENJI ,HERE> <IN? ,YUI ,HERE>>
+           <COND (<AND <IN? ,KENJI ,HERE> <IN? ,YUI ,HERE> <1? <AFTERNOON-LECTURE?>>>
+                  <TELL " Kenji is on your left, already slumped; Yui is on your right, already taking notes in three colours. For an hour Professor Hayashi takes you through limits, gently and without mercy. Kenji draws a graph that tends towards a cartoon of Hayashi as x approaches infinity. Yui underlines \"epsilon\" in green, then in pink, to be safe.">)
+                 (<AND <IN? ,KENJI ,HERE> <IN? ,YUI ,HERE>>
                   <TELL " Kenji is on your left, already slumped; Yui is on your right, already taking notes in three colours. For a while the three of you listen to Dr. Ishida explain the decline of the Roman Empire by way of his own allotment.">)
                  (<IN? ,KENJI ,HERE> <TELL " Kenji is on your left, already slumped.">)
                  (<IN? ,YUI ,HERE> <TELL " Yui is on your right, already taking notes in three colours.">)>
@@ -314,6 +403,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 ;"==========================================================================="
 
 <ROUTINE GO ()
+    <INIT-STATUS-LINE HMD>
     <CRLF>
     <TELL "Sakuragaoka, a university town, April. You're a first-year at Sakuragaoka University, living in your big sister Mika's flat while your parents work abroad, and you are very good at exactly one nerdy thing: you are the best tank in Starfall Online, and your best friend Kenji, who heals you, has the screenshots to prove it." CR CR>
     <TELL "Last Sunday night, walking home in the rain, you found a capsule-toy machine in an alley that wasn't there the day before: MIRACLE GACHA, A NEW YOU, one hundred yen. You turned the handle. The capsule had a pink sweet in it. It was two in the morning and you were hungry." CR CR>
@@ -330,7 +420,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     <QUEUE I-CLOCK -1>
     <MAIN-LOOP>>
 
-<ROUTINE I-CLOCK ()
+<ROUTINE I-CLOCK ("AUX" (R <>))
     <PERIOD-TICK>
     <COND (<AND <RAINY?> <OUTDOORS?> <NOT ,SOAKED> <NOT <IN? ,UMBRELLA ,PLAYER>>>
            <SETG SOAKED T>
@@ -338,6 +428,8 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
            <TELL "The rain finds you in a few steps: down your collar, into your shoes, through everything you're wearing. You are soaked." CR>)>
     <COND (<==? ,PHASE ,PH-MORNING> <RFALSE>)>
     <SETG PHASE-TURNS <+ ,PHASE-TURNS 1>>
+    ;"A lecture starting or ending interrupts WAIT"
+    <SET R <CHECK-LECTURES>>
     <COND (<==? ,PHASE ,PH-DAY>
            <COND (<==? ,PHASE-TURNS 60> <CRLF> <SET-PHASE ,PH-EVENING>)>)
           (<==? ,PHASE ,PH-EVENING>
@@ -351,7 +443,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
                   <TELL "You're yawning so hard your eyes water. You trudge home through the empty streets." CR CR>
                   <COND (<==? ,DAY 7> <GO-HOME-QUIETLY> <MIDNIGHT-SCENE>)
                         (T <GO-HOME-QUIETLY> <NEW-DAY>)>)>)>
-    <RFALSE>>
+    .R>
 
 <ROUTINE GO-HOME-QUIETLY ()
     <SETG HERE ,YOUR-ROOM>
@@ -380,14 +472,18 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     ;"Kenji: lectures on weekdays, the park on Saturday, the arcade in the evenings
       (except Thursday, which is Raid Night), and Sakura Night on Sunday"
     <COND (<AND <==? ,DAY 7> <G=? ,PHASE ,PH-EVENING>> <MOVE ,KENJI ,PARK>)
-          (<AND <==? ,PHASE ,PH-DAY> .WEEKDAY> <MOVE ,KENJI ,LECTURE-HALL>)
+          (<AND <LECTURE-ON?> .WEEKDAY> <MOVE ,KENJI ,LECTURE-HALL>)
+          (<AND <LUNCHTIME?> .WEEKDAY> <MOVE ,KENJI ,CAFETERIA>)
+          (<AND <==? ,PHASE ,PH-DAY> .WEEKDAY> <MOVE ,KENJI ,CAMPUS>)
           (<AND <==? ,PHASE ,PH-DAY> <==? ,DAY 6>> <MOVE ,KENJI ,PARK>)
           (<AND <==? ,PHASE ,PH-EVENING> <N==? ,DAY 4>> <MOVE ,KENJI ,ARCADE>)
           (T <REMOVE ,KENJI>)>
     ;"Yui: the same days, but on Wednesday, Friday and Saturday evenings she is
       a maid at Ribbon Maid Cafe, and would die if her friends knew"
     <COND (<AND <==? ,DAY 7> <G=? ,PHASE ,PH-EVENING>> <MOVE ,YUI ,PARK>)
-          (<AND <==? ,PHASE ,PH-DAY> .WEEKDAY> <MOVE ,YUI ,LECTURE-HALL>)
+          (<AND <LECTURE-ON?> .WEEKDAY> <MOVE ,YUI ,LECTURE-HALL>)
+          (<AND <LUNCHTIME?> .WEEKDAY> <MOVE ,YUI ,CAFETERIA>)
+          (<AND <==? ,PHASE ,PH-DAY> .WEEKDAY> <MOVE ,YUI ,CAMPUS>)
           (<AND <==? ,PHASE ,PH-DAY> <==? ,DAY 6>> <MOVE ,YUI ,PARK>)
           (<AND <==? ,PHASE ,PH-EVENING> <EQUAL? ,DAY 3 5 6>> <MOVE ,YUI ,MAID-CAFE>)
           (T <REMOVE ,YUI>)>
@@ -1459,11 +1555,103 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 
 <ROUTINE CAMPUS-F (RARG)
     <COND (<==? .RARG ,M-LOOK>
-           <TELL "The main corridor of the old arts building, all scuffed lino and noticeboards. The lecture hall is north, the chemistry lab west, and the gates back to the street east. A short side corridor leads south, to the toilets." CR>)>>
+           <TELL "The main corridor of the old arts building, all scuffed lino and noticeboards. The lecture hall is north, the chemistry lab west, and the gates back to the street east. A short side corridor leads south, to the toilets and the cafeteria." CR>)>>
 
 <ROUTINE TO-LECTURES ()
-    <COND (<AND <==? ,PHASE ,PH-DAY> <L=? ,DAY 5>> ,LECTURE-HALL)
+    <COND (<LECTURE-ON?> ,LECTURE-HALL)
+          (<AND <==? ,PHASE ,PH-DAY> <L=? ,DAY 5> <L? <CLOCK-MINUTES> 780>>
+           <TELL "The lecture hall is locked for lunch. The afternoon lecture starts at one." CR> <RFALSE>)
           (T <TELL "The lecture hall is locked. No lectures now." CR> <RFALSE>)>>
+
+;"Lunch, between the two lectures"
+<ROUTINE LUNCHTIME? ("AUX" M)
+    <COND (<OR <G? ,DAY 5> <N==? ,PHASE ,PH-DAY>> <RFALSE>)>
+    <SET M <CLOCK-MINUTES>>
+    <AND <G=? .M 720> <L? .M 780>>>
+
+;"The cafeteria is open in the daytime on weekdays"
+<ROUTINE CAFETERIA-OPEN? ()
+    <AND <L=? ,DAY 5> <==? ,PHASE ,PH-DAY>>>
+
+<ROOM CAFETERIA
+    (IN ROOMS)
+    (DESC "Cafeteria")
+    (FLAGS LIGHTBIT)
+    (NORTH TO TOILETS)
+    (OUT TO TOILETS)
+    (ACTION CAFETERIA-F)>
+
+<ROUTINE CAFETERIA-F (RARG)
+    <COND (<==? .RARG ,M-LOOK>
+           <TELL "The university cafeteria: long tables, plastic chairs, a wall of windows steamed up from the inside, and a counter with a laminated menu and a tired-looking rice cooker the size of a dustbin. ">
+           <COND (<LUNCHTIME?>
+                  <TELL "It's packed. Half the university is here, shouting over curry.">)
+                 (<CAFETERIA-OPEN?>
+                  <TELL "A few students are spread out over the tables with laptops and cold tea. The lunch lady is doing a crossword.">)
+                 (T
+                  <TELL "The shutter is down over the counter, and the chairs are up on the tables.">)>
+           <TELL " The corridor back to the toilets is north." CR>)>>
+
+<OBJECT CURRY
+    (IN CAFETERIA)
+    (DESC "katsu curry")
+    (SYNONYM CURRY KATSU LUNCH MENU)
+    (ADJECTIVE KATSU LUNCH CHICKEN)
+    (FLAGS NDESCBIT NARTICLEBIT)
+    (ACTION CURRY-F)>
+
+<ROUTINE CURRY-F ()
+    <COND (<VERB? EXAMINE>
+           <TELL "The laminated menu has one thing on it that anybody ever orders: katsu curry, five hundred yen." CR>)
+          (<VERB? BUY EAT TAKE>
+           <COND (<NOT <CAFETERIA-OPEN?>> <TELL "The shutter is down. No curry now." CR>)
+                 (<L? ,YEN 5> <TELL "You count your coins. Not enough for curry." CR>)
+                 (T
+                  <SETG YEN <- ,YEN 5>>
+                  <TELL "Five hundred yen buys you a plate of katsu curry, which you eat at the end of a long table">
+                  <COND (<AND <IN? ,KENJI ,HERE> <IN? ,YUI ,HERE>>
+                         <TELL " with Kenji and Yui. Kenji steals one piece of your katsu, as is traditional, and Yui gives you one of hers, as is also traditional">)
+                        (<IN? ,KENJI ,HERE> <TELL " with Kenji, who steals one piece of your katsu, as is traditional">)
+                        (<IN? ,YUI ,HERE> <TELL " with Yui, who tells you about her lecture notes in some detail">)>
+                  <TELL ". It's exactly as good as it always is." CR>)>)>>
+
+;"Lectures, Monday to Friday: 9 am to noon, and 1 pm to 4 pm"
+<ROUTINE LECTURE-ON? ("AUX" M)
+    <COND (<OR <G? ,DAY 5> <N==? ,PHASE ,PH-DAY>> <RFALSE>)>
+    <SET M <CLOCK-MINUTES>>
+    <OR <L? .M 720> <AND <G=? .M 780> <L? .M 960>>>>
+
+<ROUTINE AFTERNOON-LECTURE? ()
+    <COND (<G=? <CLOCK-MINUTES> 780> 1) (T 0)>>
+
+<GLOBAL LECTURE-WAS-ON <>>
+
+;"Called every turn: starts and ends lectures, and sends everyone out at the end"
+<ROUTINE CHECK-LECTURES ("AUX" (ON <LECTURE-ON?>))
+    <COND (<==? .ON ,LECTURE-WAS-ON> <RFALSE>)>
+    <SETG LECTURE-WAS-ON .ON>
+    <PLACE-PEOPLE>
+    <COND (<AND .ON <==? ,HERE ,CAFETERIA> <1? <AFTERNOON-LECTURE?>>>
+           <CRLF>
+           <TELL "A bell rings out in the corridor. All over the cafeteria, people groan and stack their trays. Kenji and Yui head back towards the lecture hall. \"Calculus,\" says Yui, the way other people say \"dentist\"." CR>
+           <RTRUE>)
+          (<AND <NOT .ON> <==? ,HERE ,CAFETERIA> <LUNCHTIME?>>
+           <CRLF>
+           <TELL "The doors bang open and the lunch rush pours in, Kenji and Yui somewhere in the middle of it. They wave and grab a table. (You could BUY CURRY.)" CR>
+           <RTRUE>)
+          (<AND .ON <==? ,HERE ,CAMPUS>>
+           <CRLF>
+           <TELL "A bell rings somewhere, and students start drifting into the lecture hall to the north." CR>
+           <RTRUE>)
+          (<AND <NOT .ON> <==? ,HERE ,LECTURE-HALL>>
+           <CRLF>
+           <COND (<AND <==? ,PHASE ,PH-DAY> <L? <CLOCK-MINUTES> 780>>
+                  <TELL "At twelve on the dot, Dr. Ishida breaks off mid-sentence and says, \"Lunch.\" The hall empties in about four seconds, and you go with it. Most of it is heading for the cafeteria." CR CR>)
+                 (T
+                  <TELL "At four exactly, Professor Hayashi caps her pen, says \"Derivatives next time. Read chapter three,\" and is gone before anyone can ask her anything. That's lectures over for the day." CR CR>)>
+           <GOTO ,CAMPUS>
+           <RTRUE>)>
+    <RFALSE>>
 
 <ROUTINE TO-LAB ()
     <COND (<AND <==? ,PHASE ,PH-DAY> <L=? ,DAY 5>> ,CHEM-LAB)
@@ -1477,11 +1665,12 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (OUT TO CAMPUS)
     (EAST TO LADIES)
     (WEST PER INTO-GENTS)
+    (SOUTH TO CAFETERIA)
     (ACTION TOILETS-F)>
 
 <ROUTINE TOILETS-F (RARG)
     <COND (<==? .RARG ,M-LOOK>
-           <TELL "A short side corridor smelling of floor polish, with two doors you used to walk past without thinking: the GENTS to the west, with a little blue man on it, and the LADIES to the east, with a little red woman. The main corridor is back north." CR>)>>
+           <TELL "A short side corridor smelling of floor polish, with two doors you used to walk past without thinking: the GENTS to the west, with a little blue man on it, and the LADIES to the east, with a little red woman. The main corridor is back north, and the side corridor carries on south to the cafeteria." CR>)>>
 
 <ROUTINE INTO-GENTS ()
     <GENTS-SCENE>
@@ -1548,7 +1737,12 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 
 <ROUTINE LECTURE-HALL-F (RARG)
     <COND (<==? .RARG ,M-LOOK>
-           <TELL "A raked lecture hall smelling of radiators and old coffee. Down at the front, Dr. Ishida, who lectures in everything else, is explaining something with great enthusiasm and no slides. Your usual seat is in the fourth row. The corridor is south." CR>)>>
+           <TELL "A raked lecture hall smelling of radiators and old coffee. ">
+           <COND (<1? <AFTERNOON-LECTURE?>>
+                  <TELL "Down at the front, Professor Hayashi, small and precise in a grey cardigan, is filling the third whiteboard of the afternoon with calculus and wiping the first one clean to make room for more.">)
+                 (T
+                  <TELL "Down at the front, Dr. Ishida, who lectures in everything else, is explaining something with great enthusiasm and no slides.">)>
+           <TELL " Your usual seat is in the fourth row. The corridor is south." CR>)>>
 
 <OBJECT SEAT
     (IN LECTURE-HALL)
