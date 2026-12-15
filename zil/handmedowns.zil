@@ -1,7 +1,19 @@
 <VERSION XZIP>
 <CONSTANT RELEASEID 1>
 <SETG USE-SCORING? T>
+<DELAY-DEFINITION PLAYER>
 <INSERT-FILE "parser">
+
+<REPLACE-DEFINITION PLAYER
+    <OBJECT PLAYER
+        (DESC "you")
+        (FLAGS NARTICLEBIT PLURALBIT PERSONBIT TOUCHBIT)
+        (CAPACITY -1)
+        (ACTION PLAYER-F)>
+    <ROUTINE PLAYER-F ()
+        <COND (<NOT <=? ,PRSO ,PLAYER>> <RFALSE>)
+              (<VERB? EXAMINE> <DESCRIBE-ME> <RTRUE>)>>
+    <GLOBAL CURRENT-PLAYER PLAYER>>
 
 <CONSTANT GAME-BANNER
 "HAND-ME-DOWNS|
@@ -11,7 +23,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 ;"Points: first proper outfit 5, the ladies' 5, the truth to a friend 5,
   capsule to Kuroda 5, the analysis 5, the legend 5, the research grant 5,
   first shift 5, the blue capsule 10, a yes under the lanterns 10"
-<CONSTANT MAX-SCORE 60>
+<CONSTANT MAX-SCORE 65>
 
 ;"==========================================================================="
 ;" State"
@@ -73,6 +85,15 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 <GLOBAL GENTS-ONCE <>>
 <GLOBAL MIDNIGHT <>>
 <GLOBAL MIKA-COVER <>>
+<GLOBAL BRA-ONCE <>>
+<GLOBAL MAID-HIRED <>>
+<GLOBAL AUDITION <>>
+<GLOBAL MAID-SHIFTS 0>
+<GLOBAL YUI-MAID-SEEN <>>
+<GLOBAL YUI-OMURICE <>>
+<GLOBAL CRANE-TRIES 0>
+<GLOBAL KENJI-PLUSH <>>
+<GLOBAL KENJI-PLAYED 0>
 <GLOBAL HAIR 1>
 
 <CONSTANT DAY-NAMES
@@ -101,12 +122,14 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 <CONSTANT SL-TOP 1>
 <CONSTANT SL-BOTTOM 2>
 <CONSTANT SL-DRESS 3>
+<CONSTANT SL-KNICKERS 4>
+<CONSTANT SL-BRA 5>
 
 <ROUTINE RAINY? ()
     <EQUAL? ,DAY 3 5 6>>
 
 <ROUTINE OUTDOORS? ()
-    <EQUAL? ,HERE ,HEIGHTS ,ALLEY ,MAIN-STREET ,LOWER-STREET ,PARK>>
+    <EQUAL? ,HERE ,HEIGHTS ,ALLEY ,MAIN-STREET ,LOWER-STREET ,PARK ,STATION-ROAD>>
 
 ;"Prints a sum kept in hundreds as yen, with a thousands comma"
 <ROUTINE PRINT-YEN (HUNDREDS "AUX" THOU REST)
@@ -126,6 +149,36 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 <SYNTAX GREET OBJECT (FIND PERSONBIT) = V-TALK-TO>
 <SYNTAX HELLO OBJECT (FIND PERSONBIT) = V-TALK-TO>
 <VERB-SYNONYM HELLO HI>
+<SYNTAX HELLO = V-HELLO>
+<SYNTAX GOODBYE = V-GOODBYE>
+<VERB-SYNONYM GOODBYE BYE>
+
+<ROUTINE V-HELLO ()
+    <TELL "Hello, yourself. (Say hello TO someone, or \"KENJI, HELLO\".)" CR>>
+
+<ROUTINE V-GOODBYE ()
+    <TELL "There's nobody to say goodbye to." CR>>
+
+;"Infocom-style orders: \"KENJI, HELLO\" and \"KENJI, TELL ME ABOUT THE TANUKI\"
+  become TALK TO KENJI and ASK KENJI ABOUT THE TANUKI. Called from each
+  person's action routine when that person is the WINNER."
+<ROUTINE ORDER (WHO)
+    <COND (<OR <VERB? HELLO>
+               <AND <VERB? TALK-TO> <==? ,PRSO ,PLAYER>>>
+           <SETG WINNER ,PLAYER>
+           <PERFORM ,V?TALK-TO .WHO>)
+          (<AND <VERB? TELL-ABOUT ASK-ABOUT> <==? ,PRSO ,PLAYER>>
+           <SETG WINNER ,PLAYER>
+           <COND (<EQUAL? ,PRSI ,TRUTH ,FEELINGS>
+                  <TELL D .WHO " looks at you. \"About what?\"" CR>)
+                 (T <PERFORM ,V?ASK-ABOUT .WHO ,PRSI>)>)
+          (<VERB? GOODBYE>
+           <SETG WINNER ,PLAYER>
+           <TELL "\"See you,\" says " D .WHO "." CR>)
+          (T
+           <SETG WINNER ,PLAYER>
+           <TELL D .WHO " gives you a funny look. (Try \"" D .WHO ", hello\" or \"" D .WHO ", tell me about the tanuki\".)" CR>)>
+    <RTRUE>>
 
 <ROUTINE V-TALK-TO ()
     <COND (<FSET? ,PRSO ,PERSONBIT> <TELL D ,PRSO " nods at you, politely." CR>)
@@ -174,13 +227,87 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 <SYNTAX TURN OBJECT = V-TURN-IT>
 <SYNTAX PRESS OBJECT (TOUCH) = V-PUSH>
 
+<SYNTAX PLAY OBJECT = V-PLAY>
+<SYNTAX PLAY WITH OBJECT = V-PLAY>
+
+<SYNTAX SIT = V-SIT>
+<SYNTAX SIT DOWN OBJECT (FIND KLUDGEBIT) = V-SIT>
+<SYNTAX SIT IN OBJECT = V-SIT-ON>
+<SYNTAX SIT ON OBJECT = V-SIT-ON>
+<SYNTAX SIT AT OBJECT = V-SIT-ON>
+<SYNTAX SIT DOWN IN OBJECT = V-SIT-ON>
+<SYNTAX SIT DOWN ON OBJECT = V-SIT-ON>
+
+<ROUTINE V-SIT ()
+    <COND (<==? ,HERE ,LECTURE-HALL> <SIT-IN-SEAT>)
+          (<==? ,HERE ,YOUR-ROOM> <TELL "You sit on the edge of the bed for a minute, looking at the dresser. The dresser looks back." CR>)
+          (<==? ,HERE ,FLAT> <TELL "You sit on a cushion at the low table. Mika's toast crumbs are everywhere." CR>)
+          (<==? ,HERE ,MAID-CAFE> <TELL "You sit at a little table with a lace cloth. A maid puts down a menu with a heart on it. (You could BUY OMURICE.)" CR>)
+          (<==? ,HERE ,PARK> <TELL "You sit on a bench under the cherry trees, and petals settle in your hair." CR>)
+          (<==? ,HERE ,ARCADE> <TELL "You slide into a seat at the STARFALL: ARENA cabinet. (PLAY it?)" CR>)
+          (<==? ,HERE ,CHEM-LAB> <TELL "You perch on a lab stool. Kuroda looks at you as if you were an unlabelled flask." CR>)
+          (T <TELL "There's nowhere good to sit here." CR>)>>
+
+<ROUTINE V-SIT-ON ()
+    <COND (<==? ,PRSO ,SEAT> <SIT-IN-SEAT>)
+          (<EQUAL? ,PRSO ,TOILET> <USE-LOO>)
+          (<==? ,PRSO ,BATHTUB> <PERFORM ,V?ENTER ,BATHTUB>)
+          (<EQUAL? ,PRSO ,BED ,CABINET> <V-SIT>)
+          (<FSET? ,PRSO ,PERSONBIT> <TELL "That would be a very forward way to make friends." CR>)
+          (T <TELL "You can't sit on " T ,PRSO "." CR>)>>
+
+<GLOBAL SAT-DAY 0>
+
+<ROUTINE SIT-IN-SEAT ()
+    <COND (<N==? ,HERE ,LECTURE-HALL> <TELL "Your seat is in the lecture hall." CR>)
+          (<==? ,SAT-DAY ,DAY>
+           <TELL "You're in your seat already, more or less. Dr. Ishida is still going." CR>)
+          (T
+           <SETG SAT-DAY ,DAY>
+           <TELL "You slide into your usual seat in the fourth row, the one with FRAG scratched into the desk, which you did in first term and have never admitted to.">
+           <COND (<AND <IN? ,KENJI ,HERE> <IN? ,YUI ,HERE>>
+                  <TELL " Kenji is on your left, already slumped; Yui is on your right, already taking notes in three colours. For a while the three of you listen to Dr. Ishida explain the decline of the Roman Empire by way of his own allotment.">)
+                 (<IN? ,KENJI ,HERE> <TELL " Kenji is on your left, already slumped.">)
+                 (<IN? ,YUI ,HERE> <TELL " Yui is on your right, already taking notes in three colours.">)>
+           <CRLF>)>>
+
+<SYNTAX USE OBJECT = V-USE>
+
+<ROUTINE V-USE ()
+    <TELL "You'll have to be more specific about what to do with " T ,PRSO "." CR>>
+
+<ROUTINE V-PLAY ()
+    <TELL "You can't play " T ,PRSO "." CR>>
+
+<SYNTAX MOE = V-MOE>
+<SYNTAX MOE OBJECT = V-MOE>
+
+<OBJECT KYUN
+    (IN GLOBAL-OBJECTS)
+    (DESC "moe kyun")
+    (SYNONYM KYUN)
+    (ADJECTIVE MOE)
+    (FLAGS NARTICLEBIT NDESCBIT)>
+
+<ROUTINE V-MOE ()
+    <COND (<AND <==? ,HERE ,MAID-CAFE> ,AUDITION <NOT ,MAID-HIRED>>
+           <SETG MAID-HIRED T>
+           <TELL "You make a heart with your hands, hold it in front of your chest, and say it, from the diaphragm: \"Moe moe KYUN!\"" CR CR>
+           <TELL "The cafe goes quiet. A salaryman drops his spoon. Chouchou presses a hand to his heart." CR CR>
+           <TELL "\"Honey,\" he says, \"you SPARKLE. Hired. Five till nine, any evening but Sunday, and say WORK when you're in your apron.\"" CR>
+           <COND (<IN? ,YUI ,HERE> <TELL CR "Behind the counter, Yui has hidden her entire face in a menu." CR>)>)
+          (<==? ,HERE ,MAID-CAFE>
+           <TELL "\"Moe moe KYUN!\" The regulars applaud politely." CR>)
+          (T
+           <TELL "You make a heart with your hands and say \"Moe moe kyun.\" Everyone nearby finds somewhere else to look." CR>)>>
+
 <ROUTINE V-TURN-IT ()
     <TELL "Nothing happens." CR>>
 
 <ROUTINE V-HELP ()
     <TELL "Sakuragaoka, a university town, the last week of April. A week ago, walking home at two in the morning in the rain, you bought a pink sweet from a capsule machine that had never been in that alley before, and you woke up a girl. Your big sister Mika took it very well." CR CR>
     <TELL "By midnight on Sunday, under the full moon, you must decide which of you to be. To have a choice at all, you'll need the cure." CR CR>
-    <TELL "Useful commands: TALK TO someone, ASK someone ABOUT something, TELL someone ABOUT something (THE TRUTH, for instance), GIVE, BUY, WEAR, WORK, SLEEP, WAIT FOR EVENING (or NIGHT), CONFESS TO someone, and DIARY, which tells you the day, your money and what you know. You can only change clothes at home or in a shop's fitting room." CR>>
+    <TELL "Useful commands: TALK TO someone, ASK someone ABOUT something, TELL someone ABOUT something (THE TRUTH, for instance), GIVE, BUY, WEAR, WORK, SLEEP, WAIT FOR EVENING (or NIGHT), CONFESS TO someone, and DIARY, which tells you the day, your money and what you know. You can only change clothes at home, in the ladies', or in a shop's fitting room, and to leave the flat you need knickers and a bra on as well as your outer clothes. You can also talk to people the Infocom way: KENJI, HELLO or YUI, TELL ME ABOUT THE TANUKI." CR>>
 
 ;"==========================================================================="
 ;" Time"
@@ -188,7 +315,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 
 <ROUTINE GO ()
     <CRLF>
-    <TELL "Sakuragaoka, a university town, April. You're a first-year at Sakuragaoka University, living in your big sister Mika's flat while your parents work abroad, and you are very good at exactly one nerdy thing: you are the best healer in Starfall Online, and your best friend Kenji has the screenshots to prove it." CR CR>
+    <TELL "Sakuragaoka, a university town, April. You're a first-year at Sakuragaoka University, living in your big sister Mika's flat while your parents work abroad, and you are very good at exactly one nerdy thing: you are the best tank in Starfall Online, and your best friend Kenji, who heals you, has the screenshots to prove it." CR CR>
     <TELL "Last Sunday night, walking home in the rain, you found a capsule-toy machine in an alley that wasn't there the day before: MIRACLE GACHA, A NEW YOU, one hundred yen. You turned the handle. The capsule had a pink sweet in it. It was two in the morning and you were hungry." CR CR>
     <TELL "You woke up a girl." CR CR>
     <TELL "Mika screamed, and then her eyes went very bright: she always wanted a little sister. She has spent the week calling in sick for you and filling your dresser with her old clothes. Today, she says, you go back to lectures." CR CR>
@@ -204,6 +331,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     <MAIN-LOOP>>
 
 <ROUTINE I-CLOCK ()
+    <PERIOD-TICK>
     <COND (<AND <RAINY?> <OUTDOORS?> <NOT ,SOAKED> <NOT <IN? ,UMBRELLA ,PLAYER>>>
            <SETG SOAKED T>
            <CRLF>
@@ -246,16 +374,27 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 <ROUTINE PLACE-PEOPLE ("AUX" (WEEKDAY <L=? ,DAY 5>))
     ;"Mika: home except in the daytime, when she's at Petal Boutique"
     <COND (<AND <==? ,DAY 7> <G=? ,PHASE ,PH-EVENING>> <MOVE ,MIKA ,PARK>)
+          (<AND <==? ,PHASE ,PH-DAY> <L=? ,DAY 6>> <MOVE ,MIKA ,PETAL>)
           (<==? ,PHASE ,PH-DAY> <REMOVE ,MIKA>)
           (T <MOVE ,MIKA ,FLAT>)>
-    ;"Kenji and Yui: lectures on weekdays, the park on Saturday, Sakura Night on Sunday"
-    <COND (<AND <==? ,PHASE ,PH-DAY> .WEEKDAY>
-           <MOVE ,KENJI ,LECTURE-HALL> <MOVE ,YUI ,LECTURE-HALL>)
-          (<AND <==? ,PHASE ,PH-DAY> <==? ,DAY 6>>
-           <MOVE ,KENJI ,PARK> <MOVE ,YUI ,PARK>)
-          (<AND <==? ,DAY 7> <G=? ,PHASE ,PH-EVENING>>
-           <MOVE ,KENJI ,PARK> <MOVE ,YUI ,PARK>)
-          (T <REMOVE ,KENJI> <REMOVE ,YUI>)>
+    ;"Kenji: lectures on weekdays, the park on Saturday, the arcade in the evenings
+      (except Thursday, which is Raid Night), and Sakura Night on Sunday"
+    <COND (<AND <==? ,DAY 7> <G=? ,PHASE ,PH-EVENING>> <MOVE ,KENJI ,PARK>)
+          (<AND <==? ,PHASE ,PH-DAY> .WEEKDAY> <MOVE ,KENJI ,LECTURE-HALL>)
+          (<AND <==? ,PHASE ,PH-DAY> <==? ,DAY 6>> <MOVE ,KENJI ,PARK>)
+          (<AND <==? ,PHASE ,PH-EVENING> <N==? ,DAY 4>> <MOVE ,KENJI ,ARCADE>)
+          (T <REMOVE ,KENJI>)>
+    ;"Yui: the same days, but on Wednesday, Friday and Saturday evenings she is
+      a maid at Ribbon Maid Cafe, and would die if her friends knew"
+    <COND (<AND <==? ,DAY 7> <G=? ,PHASE ,PH-EVENING>> <MOVE ,YUI ,PARK>)
+          (<AND <==? ,PHASE ,PH-DAY> .WEEKDAY> <MOVE ,YUI ,LECTURE-HALL>)
+          (<AND <==? ,PHASE ,PH-DAY> <==? ,DAY 6>> <MOVE ,YUI ,PARK>)
+          (<AND <==? ,PHASE ,PH-EVENING> <EQUAL? ,DAY 3 5 6>> <MOVE ,YUI ,MAID-CAFE>)
+          (T <REMOVE ,YUI>)>
+    <COND (<EQUAL? ,PHASE ,PH-DAY ,PH-EVENING> <MOVE ,CHOUCHOU ,MAID-CAFE>)
+          (T <REMOVE ,CHOUCHOU>)>
+    <COND (<AND <L=? ,DAY 6> <EQUAL? ,PHASE ,PH-DAY ,PH-EVENING>> <MOVE ,KANZAKI ,PETAL>)
+          (T <REMOVE ,KANZAKI>)>
     <COND (<AND <==? ,PHASE ,PH-DAY> .WEEKDAY> <MOVE ,KURODA ,CHEM-LAB>)
           (T <REMOVE ,KURODA>)>
     <COND (<AND <L=? ,DAY 6> <EQUAL? ,PHASE ,PH-DAY ,PH-EVENING>> <MOVE ,SATO ,PHARMACY>)
@@ -290,6 +429,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
            <TELL "The sky is clear and blue, and there are petals on your windowsill. Tonight is Sakura Night, and at midnight the moon is full." CR CR>)
           (T
            <TELL "Sunlight through the curtains, and the smell of Mika burning toast." CR CR>)>
+    <PERIOD-MORNING>
     <PLACE-PEOPLE>
     <V-LOOK>>
 
@@ -479,6 +619,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (SYNONYM STARFALL GAME RAID GAMES)
     (ADJECTIVE STARFALL ONLINE)
     (FLAGS NARTICLEBIT)
+    (GENERIC TOPIC-GENERIC)
     (ACTION TOPIC-F)>
 
 <OBJECT FEELINGS
@@ -501,13 +642,15 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 ;"==========================================================================="
 
 <CONSTANT GARMENTS
-    <LTABLE TEE HOODIE JEANS BLOUSE PLEATED LONG-SKIRT SUNDRESS LBD BUNNY-TEE GOWN>>
+    <LTABLE TEE HOODIE JEANS BLOUSE PLEATED LONG-SKIRT SUNDRESS LBD BUNNY-TEE GOWN
+            BRIEFS BOW-BRIEFS STRIPES BOYSHORTS SPORTS-BRA WHITE-BRA PINK-BRA
+            LACE-BRA LACE-KNICKERS SLIP-DRESS PERIOD-KNICKERS>>
 
 ;"A plain number: ZILF's DO takes a form as its end bound to be an exit test"
-<CONSTANT NGARMENTS 10>
+<CONSTANT NGARMENTS 21>
 
 <ROUTINE CHANGING-OK? ()
-    <EQUAL? ,HERE ,YOUR-ROOM ,SECOND-CHANCE ,LADIES>>
+    <EQUAL? ,HERE ,YOUR-ROOM ,SECOND-CHANCE ,LADIES ,PETAL ,BATHROOM>>
 
 <ROUTINE WORN? (G)
     <AND <IN? .G ,PLAYER> <FSET? .G ,WORNBIT>>>
@@ -517,9 +660,18 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
         <SET G <GET ,GARMENTS .I>>
         <COND (<AND <WORN? .G> <==? <GETP .G ,P?SLOT> .S>> <RETURN .G>)>>>
 
-<ROUTINE DRESSED? ()
+<ROUTINE OUTER-DRESSED? ()
     <OR <WORN-IN-SLOT ,SL-DRESS>
         <AND <WORN-IN-SLOT ,SL-TOP> <WORN-IN-SLOT ,SL-BOTTOM>>>>
+
+<ROUTINE DRESSED? ()
+    <AND <OUTER-DRESSED?> <WORN-IN-SLOT ,SL-KNICKERS> <WORN-IN-SLOT ,SL-BRA>>>
+
+;"Whether two slots can't be worn at once: the same slot, or a dress with a top or bottom"
+<ROUTINE CLASH? (A B)
+    <OR <==? .A .B>
+        <AND <==? .A ,SL-DRESS> <EQUAL? .B ,SL-TOP ,SL-BOTTOM>>
+        <AND <==? .B ,SL-DRESS> <EQUAL? .A ,SL-TOP ,SL-BOTTOM>>>>
 
 <ROUTINE OUTFIT-LOOK ("AUX" D TP B)
     <COND (<WORN? ,PYJAMAS> <RETURN ,LK-PYJAMAS>)>
@@ -545,7 +697,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
         <SET W <GET ,GARMENTS .I>>
         <COND (<AND <N==? .W .G> <WORN? .W>>
                <SET WS <GETP .W ,P?SLOT>>
-               <COND (<OR <==? .S ,SL-DRESS> <==? .WS ,SL-DRESS> <==? .WS .S>>
+               <COND (<CLASH? .S .WS>
                       <COND (<NOT .OFF> <TELL "You take off " T .W>)
                             (T <TELL " and " T .W>)>
                       <SET OFF T>
@@ -554,7 +706,10 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
           (T <TELL "You put on " T .G "." CR>)>
     <MOVE .G ,PLAYER>
     <FSET .G ,WORNBIT>
-    <COND (<DRESSED?>
+    <COND (<AND <==? .S ,SL-BRA> <NOT ,BRA-ONCE> <N==? .G ,SPORTS-BRA>>
+           <SETG BRA-ONCE T>
+           <TELL CR "Getting it on is another matter. You put your arms through the straps, reach behind you, and fight the hooks for a full minute, elbows out like a chicken, until you remember what Mika showed you: hook it at the front, spin it round, pull it up, arms through. It works. You feel absurdly proud." CR>)>
+    <COND (<AND <L=? .S ,SL-DRESS> <OUTER-DRESSED?>>
            <TELL "In the mirror: ">
            <DESCRIBE-LOOK>
            <CRLF>
@@ -581,7 +736,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
           (<VERB? WEAR>
            <COND (<WORN? ,PRSO> <TELL "You're already wearing it." CR>)
                  (<NOT <CHANGING-OK?>>
-                  <TELL "Not here! You can change at home, or in Second Chance's fitting room." CR>)
+                  <TELL "Not here! You can change at home, in the ladies', or in a shop's fitting room." CR>)
                  (T <PUT-ON ,PRSO>)>
            <RTRUE>)
           (<AND <VERB? UNWEAR DROP> <WORN? ,PRSO> <NOT <CHANGING-OK?>>>
@@ -597,8 +752,14 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
            <COND (<VERB? BUY> <TELL "It's yours already." CR> <RTRUE>)>
            <RFALSE>)
           (<VERB? BUY>
+           <COND (<AND <==? ,HERE ,PETAL> <IN? ,MIKA ,HERE>>
+                  <SET P </ <* .P 4> 5>>
+                  <TELL "(Mika rings it up with her staff discount, twenty per cent off, and winks.)" CR>)>
            <COND (<NOT <OR <AND <==? ,HERE ,SUNNYMART> <IN? ,TANAKA ,HERE>>
-                           <AND <==? ,HERE ,SECOND-CHANCE> <IN? ,GORO ,HERE>>>>
+                           <AND <==? ,HERE ,SECOND-CHANCE> <IN? ,GORO ,HERE>>
+                           <AND <==? ,HERE ,PHARMACY> <IN? ,SATO ,HERE>>
+                           <AND <==? ,HERE ,PETAL> <IN? ,KANZAKI ,HERE>>
+                           <AND <==? ,HERE ,MAID-CAFE> <IN? ,CHOUCHOU ,HERE>>>>
                   <TELL "There's nobody at the till." CR>)
                  (<L? ,YEN .P>
                   <TELL "It's ">
@@ -732,6 +893,106 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (GDESC "Mika's little black dress. She lent it to you with the face of a woman lending a kidney.")
     (ACTION GARMENT-F)>
 
+<OBJECT BRIEFS
+    (IN DRESSER)
+    (DESC "pair of white cotton briefs")
+    (SYNONYM BRIEFS KNICKERS PANTIES UNDERWEAR)
+    (ADJECTIVE WHITE COTTON PLAIN)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 4) (LOOK 0)
+    (GDESC "Plain white cotton briefs. Sensible. Mika bought you a pack of five on the first morning and handed them over without making eye contact.")
+    (ACTION GARMENT-F)>
+
+<OBJECT BOW-BRIEFS
+    (IN DRESSER)
+    (DESC "pair of pink briefs with a bow")
+    (SYNONYM BRIEFS KNICKERS PANTIES UNDERWEAR)
+    (ADJECTIVE PINK BOW TINY)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 4) (LOOK 0)
+    (GDESC "Pink briefs with a tiny bow at the front, for no reason anyone has ever explained to you.")
+    (ACTION GARMENT-F)>
+
+<OBJECT STRIPES
+    (IN DRESSER)
+    (DESC "pair of striped knickers")
+    (SYNONYM KNICKERS PANTIES UNDERWEAR STRIPES)
+    (ADJECTIVE STRIPED BLUE WHITE BLUE-AND-WHITE)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 4) (LOOK 0)
+    (GDESC "Blue-and-white striped knickers, like a deckchair.")
+    (ACTION GARMENT-F)>
+
+<OBJECT BOYSHORTS
+    (IN DRESSER)
+    (DESC "pair of grey boyshorts")
+    (SYNONYM BOYSHORTS SHORTS KNICKERS UNDERWEAR)
+    (ADJECTIVE GREY GRAY BOY)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 4) (LOOK 0)
+    (GDESC "Grey boyshorts. The nearest thing in the drawer to what you used to wear, and very comfy.")
+    (ACTION GARMENT-F)>
+
+<OBJECT SPORTS-BRA
+    (IN DRESSER)
+    (DESC "grey sports bra")
+    (SYNONYM BRA)
+    (ADJECTIVE GREY GRAY SPORTS)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 5) (LOOK 0)
+    (GDESC "A grey sports bra: no hooks, pull it over your head. It fights back.")
+    (ACTION GARMENT-F)>
+
+<OBJECT WHITE-BRA
+    (IN DRESSER)
+    (DESC "plain white bra")
+    (SYNONYM BRA)
+    (ADJECTIVE PLAIN WHITE)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 5) (LOOK 0)
+    (GDESC "A plain white bra with hooks at the back. Mika says everyone's first is a plain white one. She says it like a proverb.")
+    (ACTION GARMENT-F)>
+
+<OBJECT PINK-BRA
+    (IN DRESSER)
+    (DESC "pink bra with lace trim")
+    (SYNONYM BRA)
+    (ADJECTIVE PINK LACE)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 5) (LOOK 0)
+    (GDESC "A pink bra with lace trim. It goes with the pink briefs, Mika says, as if that matters when nobody will see it. Apparently it does.")
+    (ACTION GARMENT-F)>
+
+<OBJECT LACE-BRA
+    (IN PETAL)
+    (DESC "black lace bra")
+    (SYNONYM BRA)
+    (ADJECTIVE BLACK LACE)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 5) (LOOK 0) (PRICE 28)
+    (GDESC "A black lace bra from the spring line, which Ms. Kanzaki describes as a little bit dangerous.")
+    (ACTION GARMENT-F)>
+
+<OBJECT LACE-KNICKERS
+    (IN PETAL)
+    (DESC "pair of black lace knickers")
+    (SYNONYM KNICKERS PANTIES UNDERWEAR)
+    (ADJECTIVE BLACK LACE)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 4) (LOOK 0) (PRICE 22)
+    (GDESC "Black lace knickers to match the bra. Nobody will ever see them. You'll know.")
+    (ACTION GARMENT-F)>
+
+<OBJECT SLIP-DRESS
+    (IN PETAL)
+    (DESC "red satin slip dress")
+    (SYNONYM DRESS SLIP)
+    (ADJECTIVE RED SATIN SLIP)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 3) (LOOK 3) (PRICE 88)
+    (GDESC "A red satin slip dress that pours over the hanger like wine. It is the most expensive thing you have ever wanted.")
+    (ACTION GARMENT-F)>
+
 <OBJECT BUNNY-TEE
     (IN SECOND-CHANCE)
     (DESC "pink bunny tee")
@@ -762,11 +1023,14 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (FLAGS LIGHTBIT)
     (SOUTH TO FLAT)
     (OUT TO FLAT)
+    (GLOBAL MIRROR)
     (ACTION YOUR-ROOM-F)>
 
 <ROUTINE YOUR-ROOM-F (RARG)
     <COND (<==? .RARG ,M-LOOK>
-           <TELL "Your room in Mika's flat: a futon-sized bed, a desk buried in energy-drink cans and a gaming laptop with a Starfall Online sticker, and, against the wall, a white dresser with a long mirror beside it that Mika carried in on the first morning. The dresser used to hold three T-shirts. It doesn't any more. The door to the rest of the flat is south." CR>)>>
+           <TELL "Your room in Mika's flat: a futon-sized bed, a desk buried in energy-drink cans and a gaming laptop with a Starfall Online sticker, and, against the wall, a white dresser (">
+           <COND (<FSET? ,DRESSER ,OPENBIT> <TELL "open">) (T <TELL "shut">)>
+           <TELL ") with a long mirror beside it that Mika carried in on the first morning. The dresser used to hold three T-shirts. It doesn't any more. The door to the rest of the flat is south." CR>)>>
 
 <OBJECT BED
     (IN YOUR-ROOM)
@@ -787,17 +1051,23 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (DESC "dresser")
     (SYNONYM DRESSER DRAWER DRAWERS WARDROBE)
     (ADJECTIVE WHITE)
-    (FLAGS NDESCBIT CONTBIT OPENBIT SEARCHBIT)
-    (CAPACITY 100)
+    (FLAGS NDESCBIT CONTBIT OPENABLEBIT SEARCHBIT)
+    (CAPACITY 200)
     (ACTION DRESSER-F)>
 
 <ROUTINE DRESSER-F ()
-    <COND (<VERB? EXAMINE SEARCH>
+    <COND (<AND <VERB? EXAMINE SEARCH> <NOT <FSET? ,DRESSER ,OPENBIT>>>
+           <TELL "A white dresser, three drawers high, which now holds half of Mika's wardrobe and all of yours, which isn't much. It's shut." CR>)
+          (<VERB? EXAMINE SEARCH>
            <TELL "Half of Mika's wardrobe and all of yours, which isn't much. In it: ">
            <COND (<FIRST? ,DRESSER> <PRINT-CONTENTS ,DRESSER>)
                  (T <TELL "nothing at all">)>
            <TELL ". (You can WEAR anything here.)" CR>)
-          (<VERB? CLOSE> <TELL "The drawers won't shut any more. There's too much in them." CR>)
+          (<AND <VERB? OPEN> <NOT <FSET? ,DRESSER ,OPENBIT>>>
+           <FSET ,DRESSER ,OPENBIT>
+           <TELL "You pull the drawers open. Knickers and bras in the top one, folded by Mika into tiny origami squares; tops and skirts below; dresses in the bottom drawer, which jams. In it: ">
+           <PRINT-CONTENTS ,DRESSER>
+           <TELL "." CR>)
           (<AND <VERB? PUT-IN> <==? ,PRSI ,DRESSER> <==? ,PRSO ,BLUE-CAPSULE> ,MIDNIGHT>
            <CHOOSE-GIRL>)>>
 
@@ -812,7 +1082,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
         <SET O .N>>>
 
 <OBJECT MIRROR
-    (IN YOUR-ROOM)
+    (IN LOCAL-GLOBALS)
     (DESC "mirror")
     (SYNONYM MIRROR REFLECTION GIRL)
     (ADJECTIVE LONG)
@@ -829,7 +1099,16 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     <TELL " hair to her shoulders and your eyes, exactly your eyes, looking back out of a face you're still getting used to. Kana, Mika calls you: it was the nearest name to Kenta she could think of at seven in the morning." CR>
     <TELL "You're wearing: ">
     <COND (<WORN? ,PYJAMAS> <TELL "pyjamas.">)
-          (T <DESCRIBE-LOOK>)>
+          (<OUTER-DRESSED?> <DESCRIBE-LOOK>)
+          (T <TELL "not enough to go out in.">)>
+    <COND (<AND <NOT <WORN? ,PYJAMAS>> <OR <WORN-IN-SLOT ,SL-KNICKERS> <WORN-IN-SLOT ,SL-BRA>>>
+           <TELL " Underneath, where only you know: ">
+           <COND (<WORN-IN-SLOT ,SL-KNICKERS> <TELL A <WORN-IN-SLOT ,SL-KNICKERS>>)
+                 (T <TELL "no knickers">)>
+           <TELL " and ">
+           <COND (<WORN-IN-SLOT ,SL-BRA> <TELL A <WORN-IN-SLOT ,SL-BRA>>)
+                 (T <TELL "no bra">)>
+           <TELL ".">)>
     <COND (,SOAKED <TELL " You're also soaked to the skin.">)>
     <CRLF>>
 
@@ -854,7 +1133,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 
 <ROUTINE DESK-F ()
     <COND (<VERB? EXAMINE>
-           <TELL "Your laptop, open on the Starfall Online login screen. Your character, a healer called Moonlit, is level 80. In the last week you've logged in once, and the girl's voice that said \"heal incoming\" over voice chat made Kenji go quiet for a full minute.">
+           <TELL "Your laptop, open on the Starfall Online login screen. Your character, a tank called Ironbark, is level 80. In the last week you've logged in once, and the girl's voice that said \"pulling now\" over voice chat made Kenji go quiet for a full minute.">
            <COND (<IN? ,PINK-CAPSULE ,DESK> <TELL " Next to the laptop sits the empty pink capsule.">)>
            <CRLF>)
           (<VERB? TURN-ON>
@@ -883,13 +1162,15 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (DESC "Mika's Flat")
     (FLAGS LIGHTBIT)
     (NORTH TO YOUR-ROOM)
+    (WEST TO BATHROOM)
+    (EAST TO MIKA-ROOM)
     (SOUTH PER LEAVE-FLAT)
     (OUT PER LEAVE-FLAT)
     (ACTION FLAT-F)>
 
 <ROUTINE FLAT-F (RARG)
     <COND (<==? .RARG ,M-LOOK>
-           <TELL "The main room of Mika's flat: a kitchenette, a low table with two cushions, a fridge covered in magnets, and a clothes rail of Mika's that has been slowly migrating towards your room all week. Your room is north. The front door is south." CR>)
+           <TELL "The main room of Mika's flat: a kitchenette, a low table with two cushions, a fridge covered in magnets, and a clothes rail of Mika's that has been slowly migrating towards your room all week. Your room is north, Mika's is east, and the bathroom is west. The front door is south." CR>)
           (<AND <==? .RARG ,M-ENTER> <IN? ,MIKA ,FLAT>>
            <MIKA-GREETS>)>>
 
@@ -897,7 +1178,17 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     <COND (<WORN? ,PYJAMAS>
            <TELL "Mika plants herself in the doorway. \"You are NOT going out in your pyjamas. Dresser. Now.\"" CR>
            <RFALSE>)
-          (<NOT <DRESSED?>>
+          (<NOT <WORN-IN-SLOT ,SL-KNICKERS>>
+           <COND (<IN? ,MIKA ,FLAT>
+                  <TELL "Mika folds her arms in the doorway and looks at you the way she looks at a bad hem. \"Knickers,\" she says. \"Going commando is not an option for a girl, little sister. Not in Sakuragaoka, not in April, and not in MY clothes.\"" CR>)
+                 (T <TELL "At the door you stop. You can hear Mika as clearly as if she were here: going commando is not an option for a girl, little sister. Knickers first." CR>)>
+           <RFALSE>)
+          (<NOT <WORN-IN-SLOT ,SL-BRA>>
+           <COND (<IN? ,MIKA ,FLAT>
+                  <TELL "\"Bra,\" says Mika, without even looking up from her phone. \"I can tell from here. Everyone on the number six bus will be able to tell from there. Hooks at the back. I'll show you, if you ask nicely.\"" CR>)
+                 (T <TELL "At the door you stop, and look down, and go back for a bra. Mika would never let you hear the end of it." CR>)>
+           <RFALSE>)
+          (<NOT <OUTER-DRESSED?>>
            <TELL "You're not dressed. Not properly. Mika, from the kitchen: \"Top AND bottom, little sister. Or a dress.\"" CR>
            <RFALSE>)>
     <COND (<AND <RAINY?> <NOT <IN? ,UMBRELLA ,PLAYER>> <IN? ,MIKA ,FLAT>>
@@ -933,7 +1224,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     <CRLF>
     <COND (<NOT ,MIKA-COVER>
            <SETG MIKA-COVER T>
-           <TELL "Mika is at the table with toast and a plan. \"Right,\" she says. \"Cover story. You're Kana, my cousin from Sendai, staying a while. Kenta has gone home to the countryside with a terrible flu. Nobody will ever check. Nobody ever checks.\" She points her toast at you. \"And if anyone asks where your brother went, cough.\"" CR>
+           <TELL "Mika is at the table with toast and a plan. \"Right,\" she says. \"Cover story. You're Kana, my cousin from Sendai, staying a while. Kenta has gone home to the countryside with a terrible flu. Nobody will ever check. Nobody ever checks.\" She points her toast at you. \"And if anyone asks where your cousin Kenta went, cough.\"" CR>
            <RTRUE>)>
     <SET L <OUTFIT-LOOK>>
     <COND (<==? .L ,LK-PYJAMAS>
@@ -951,8 +1242,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     <CRLF>>
 
 <ROUTINE MIKA-F ()
-    <COND (<==? ,WINNER ,MIKA>
-           <TELL "\"I'm your big sister, not your maid,\" says Mika. (Try TALK TO, ASK ABOUT, TELL ABOUT.)" CR>)
+    <COND (<==? ,WINNER ,MIKA> <ORDER ,MIKA>)
           (<VERB? EXAMINE>
            <TELL "Your big sister Mika: twenty-three, works at Petal Boutique, fashionable to the point of danger. She has always, always wanted a little sister, and is enjoying this far more than is decent." CR>)
           (<VERB? TALK-TO>
@@ -969,8 +1259,9 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
                  (<==? ,PRSO ,BLUE-CAPSULE>
                   <TELL "Mika looks at the blue capsule for a long time, and closes your fingers over it. \"Your choice,\" she says. \"Not mine. But I'd miss her.\"" CR>)
                  (T <TELL "\"Keep it,\" says Mika." CR>)>)
-          (<VERB? ASK-ABOUT TELL-ABOUT>
-           <COND (<==? ,PRSI ,TRUTH> <TELL "\"I already know, silly,\" says Mika. \"I was there. I screamed.\"" CR>)
+          (<AND <VERB? ASK-ABOUT TELL-ABOUT> <==? ,PRSO ,MIKA>>
+           <COND (<EQUAL? ,PRSI ,PERIOD-TOPIC ,PAD-PACKET ,PILL-STRIP> <PERIOD-TALK ,MIKA>)
+                 (<==? ,PRSI ,TRUTH> <TELL "\"I already know, silly,\" says Mika. \"I was there. I screamed.\"" CR>)
                  (<==? ,PRSI ,TANUKI-TOPIC> <TELL "\"Tanuki? Old Mrs. Sato at Kusuri-ya knows every story in Sakuragaoka,\" says Mika. \"Ask her.\"" CR>)
                  (<==? ,PRSI ,CAPSULE-TOPIC ,PINK-CAPSULE> <TELL "\"Show it to Professor Kuroda,\" says Mika. \"Chemistry lab, on campus. He's terrifying, but he's clever.\"" CR>)
                  (<==? ,PRSI ,BLUE-CAPSULE> <TELL "\"Your choice,\" says Mika quietly. \"Not mine.\"" CR>)
@@ -1140,10 +1431,10 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (ACTION PON-F)>
 
 <ROUTINE PON-F ()
-    <COND (<==? ,WINNER ,PON> <TELL "\"Hm hm hm,\" says the old man." CR>)
+    <COND (<==? ,WINNER ,PON> <ORDER ,PON>)
           (<VERB? EXAMINE>
            <TELL "A very small old man in a very large hat, sitting on a crate. He has a striped tail, and a leaf tucked in his hatband." CR>)
-          (<VERB? TALK-TO ASK-ABOUT TELL-ABOUT>
+          (<VERB? TALK-TO ASK-ABOUT TELL-ABOUT HELLO>
            <TELL "Old Pon tips his enormous hat. \"Midnight on the twenty-sixth,\" he says. \"Under the full moon. Hm hm. You'll know.\" He looks at you sidelong. \"Mind, nobody ever comes back for it. They always come and LOOK, though.\"" CR>)
           (<VERB? GIVE>
            <COND (<==? ,PRSO ,PUDDING>
@@ -1163,11 +1454,12 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (OUT TO HEIGHTS)
     (NORTH PER TO-LECTURES)
     (WEST PER TO-LAB)
+    (SOUTH TO TOILETS)
     (ACTION CAMPUS-F)>
 
 <ROUTINE CAMPUS-F (RARG)
     <COND (<==? .RARG ,M-LOOK>
-           <TELL "The main corridor of the old arts building, all scuffed lino and noticeboards. The lecture hall is north, the chemistry lab west, and the gates back to the street east. Halfway along are two doors you used to walk past without thinking: the GENTS and the LADIES." CR>)>>
+           <TELL "The main corridor of the old arts building, all scuffed lino and noticeboards. The lecture hall is north, the chemistry lab west, and the gates back to the street east. A short side corridor leads south, to the toilets." CR>)>>
 
 <ROUTINE TO-LECTURES ()
     <COND (<AND <==? ,PHASE ,PH-DAY> <L=? ,DAY 5>> ,LECTURE-HALL)
@@ -1177,8 +1469,34 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     <COND (<AND <==? ,PHASE ,PH-DAY> <L=? ,DAY 5>> ,CHEM-LAB)
           (T <TELL "The chemistry lab is locked. A note on the door in neat capitals: BACK MONDAY TO FRIDAY. DO NOT TOUCH ANYTHING. - K." CR> <RFALSE>)>>
 
+<ROOM TOILETS
+    (IN ROOMS)
+    (DESC "By the Toilets")
+    (FLAGS LIGHTBIT)
+    (NORTH TO CAMPUS)
+    (OUT TO CAMPUS)
+    (EAST TO LADIES)
+    (WEST PER INTO-GENTS)
+    (ACTION TOILETS-F)>
+
+<ROUTINE TOILETS-F (RARG)
+    <COND (<==? .RARG ,M-LOOK>
+           <TELL "A short side corridor smelling of floor polish, with two doors you used to walk past without thinking: the GENTS to the west, with a little blue man on it, and the LADIES to the east, with a little red woman. The main corridor is back north." CR>)>>
+
+<ROUTINE INTO-GENTS ()
+    <GENTS-SCENE>
+    <RFALSE>>
+
+<ROUTINE GENTS-SCENE ()
+    <COND (<NOT ,GENTS-ONCE>
+           <SETG GENTS-ONCE T>
+           <TELL "Out of nineteen years of habit, you push the door with the little blue man and walk straight in." CR CR>
+           <TELL "A second-year at the urinal looks over his shoulder at you. You look at him. Somebody's tap drips. \"Um,\" he says." CR CR>
+           <TELL "You walk out backwards, very slowly, and let the door close. By lunch, everyone in the arts building has heard about it." CR>)
+          (T <TELL "Not again. Not ever again. (The ladies' is east.)" CR>)>>
+
 <OBJECT GENTS
-    (IN CAMPUS)
+    (IN TOILETS)
     (DESC "gents'")
     (SYNONYM GENTS MENS TOILET LOO)
     (ADJECTIVE MENS GENTS)
@@ -1187,25 +1505,20 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 
 <ROUTINE GENTS-F ()
     <COND (<VERB? EXAMINE> <TELL "A door with a little blue man on it." CR>)
-          (<VERB? ENTER OPEN>
-           <COND (<NOT ,GENTS-ONCE>
-                  <SETG GENTS-ONCE T>
-                  <TELL "Out of nineteen years of habit, you push the door with the little blue man and walk straight in." CR CR>
-                  <TELL "A second-year at the urinal looks over his shoulder at you. You look at him. Somebody's tap drips. \"Um,\" he says." CR CR>
-                  <TELL "You walk out backwards, very slowly, and let the door close. By lunch, everyone in the arts building has heard about it." CR>)
-                 (T <TELL "Not again. Not ever again." CR>)>)>>
+          (<VERB? ENTER OPEN> <GENTS-SCENE>)>>
 
 <ROOM LADIES
     (IN ROOMS)
     (DESC "Ladies'")
     (FLAGS LIGHTBIT)
-    (OUT TO CAMPUS)
-    (EAST TO CAMPUS)
+    (OUT TO TOILETS)
+    (WEST TO TOILETS)
+    (GLOBAL MIRROR TOILET)
     (ACTION LADIES-F)>
 
 <ROUTINE LADIES-F (RARG)
     <COND (<==? .RARG ,M-LOOK>
-           <TELL "Pink tiles, a long mirror, and a queue. Nobody looks at you twice. The corridor is back out east." CR>)
+           <TELL "Pink tiles, a long mirror, and a queue. Nobody looks at you twice. The corridor is back out west." CR>)
           (<==? .RARG ,M-ENTER>
            <COND (<NOT ,LADIES-ONCE>
                   <SETG LADIES-ONCE T>
@@ -1214,7 +1527,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
                   <TELL "There's a queue. There is always a queue, you will learn. In the mirror, three girls are fixing their hair and discussing a boy called Daichi. One of them lends you a hair clip without being asked. Nobody screams. Nobody even notices. Somehow that's the strangest part." CR CR>)>)>>
 
 <OBJECT LADIES-DOOR
-    (IN CAMPUS)
+    (IN TOILETS)
     (DESC "ladies'")
     (SYNONYM LADIES WOMENS TOILET LOO)
     (ADJECTIVE LADIES WOMENS)
@@ -1236,6 +1549,18 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 <ROUTINE LECTURE-HALL-F (RARG)
     <COND (<==? .RARG ,M-LOOK>
            <TELL "A raked lecture hall smelling of radiators and old coffee. Down at the front, Dr. Ishida, who lectures in everything else, is explaining something with great enthusiasm and no slides. Your usual seat is in the fourth row. The corridor is south." CR>)>>
+
+<OBJECT SEAT
+    (IN LECTURE-HALL)
+    (DESC "your seat")
+    (SYNONYM SEAT CHAIR PLACE ROW)
+    (ADJECTIVE MY USUAL FOURTH)
+    (FLAGS NDESCBIT NARTICLEBIT)
+    (ACTION SEAT-F)>
+
+<ROUTINE SEAT-F ()
+    <COND (<VERB? EXAMINE> <TELL "Your usual seat in the fourth row, with FRAG scratched into the desk. You did that in first term." CR>)
+          (<VERB? TAKE ENTER CLIMB> <SIT-IN-SEAT>)>>
 
 <ROOM CHEM-LAB
     (IN ROOMS)
@@ -1261,10 +1586,9 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (ACTION KENJI-F)>
 
 <ROUTINE KENJI-F ()
-    <COND (<==? ,WINNER ,KENJI>
-           <TELL "\"Huh?\" says Kenji. (Try TALK TO, ASK ABOUT, TELL ABOUT.)" CR>)
+    <COND (<==? ,WINNER ,KENJI> <ORDER ,KENJI>)
           (<VERB? EXAMINE>
-           <TELL "Kenji Ota, your best friend since middle school: hair that has never met a comb, a Starfall Online guild hoodie, and the slightly haunted look of a tank whose healer hasn't logged in for a week.">
+           <TELL "Kenji Ota, your best friend since middle school: hair that has never met a comb, a Starfall Online guild hoodie, and the slightly haunted look of a healer whose tank hasn't logged in for a week.">
            <COND (,KENJI-TOLD <TELL " He knows now, and keeps sneaking looks at you, as if checking you're still there.">)
                  (T <TELL " He doesn't know it's you.">)>
            <CRLF>)
@@ -1274,6 +1598,12 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
            <COND (<AND <==? ,ANSWERER ,KENJI> <==? ,ANSWER 3>>
                   <TELL "Kenji goes red to the tips of his ears, and kisses you back, very carefully, as if you might break." CR>)
                  (T <TELL "Kenji would die on the spot. Better not." CR>)>)
+          (<AND <VERB? GIVE> <==? ,PRSO ,PLUSH>>
+           <REMOVE ,PLUSH>
+           <COND (<NOT ,KENJI-PLUSH>
+                  <SETG KENJI-PLUSH T>
+                  <SETG KENJI-LOVE <+ ,KENJI-LOVE 2>>)>
+           <TELL "Kenji stares at the tanuki plushie. \"You got it. You GOT it. The crane game owed me eleven thousand yen and you got it.\" He hugs it, and then, after a moment of visible courage, hugs you, very briefly, and goes red to the ears." CR>)
           (<VERB? GIVE>
            <COND (<==? ,PRSO ,PUDDING>
                   <REMOVE ,PUDDING>
@@ -1282,7 +1612,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
                  (<==? ,PRSO ,BLUE-CAPSULE>
                   <TELL "\"Huh,\" says Kenji. \"Looks like a healing potion.\" He gives it back. \"Don't waste it.\"" CR>)
                  (T <TELL "Kenji looks at it, puzzled, and hands it back." CR>)>)
-          (<VERB? TELL-ABOUT ASK-ABOUT> <KENJI-TOPIC>)>>
+          (<AND <VERB? TELL-ABOUT ASK-ABOUT> <==? ,PRSO ,KENJI>> <KENJI-TOPIC>)>>
 
 <ROUTINE KENJI-TALK ("AUX" L)
     <COND (<NOT ,KENJI-MET>
@@ -1319,17 +1649,20 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
            <TELL " ">)>
     <SETG KENJI-CHAT <+ ,KENJI-CHAT 1>>
     <SET L <MOD ,KENJI-CHAT 4>>
-    <COND (<==? .L 1> <TELL "He tells you about Thursday's raid. Without a healer, they wiped eleven times. \"Kenta would've kept me alive,\" he says, gloomily." CR>)
+    <COND (<==? .L 1> <TELL "He tells you about Thursday's raid. Without a tank, they wiped eleven times. \"Kenta would've held aggro,\" he says, gloomily." CR>)
           (<==? .L 2> <TELL "He shows you a crane-game plushie on his phone: a fat tanuki with a leaf on its head. \"I'm getting it this week,\" he says. \"I have a system.\"" CR>)
-          (<==? .L 3> <TELL "He asks if you play Starfall. You say a little. He shows you his tank. You know every piece of his gear, and where he got it, and you very carefully say nothing." CR>)
+          (<==? .L 3> <TELL "He asks if you play Starfall. You say a little. He shows you his healer. You know every piece of his gear, and where he got it, and you very carefully say nothing." CR>)
           (T <TELL "He talks about nothing for a while, the way you two always did. It's nice. It's almost like normal." CR>)>>
 
 <ROUTINE KENJI-TOPIC ()
-    <COND (<==? ,PRSI ,TRUTH> <TELL-TRUTH ,KENJI>)
+    <COND (<EQUAL? ,PRSI ,PERIOD-TOPIC ,PAD-PACKET ,PILL-STRIP> <PERIOD-TALK ,KENJI>)
+          (<==? ,PRSI ,TRUTH> <TELL-TRUTH ,KENJI>)
           (<EQUAL? ,PRSI ,FEELINGS> <CONFESS ,KENJI>)
           (<EQUAL? ,PRSI ,FESTIVAL ,NIGHT-TOPIC> <ASK-OUT ,KENJI>)
+          (<EQUAL? ,PRSI ,PLUSH>
+           <TELL "\"The crane game owes me eleven thousand yen,\" says Kenji darkly. \"That tanuki is MINE.\"" CR>)
           (<==? ,PRSI ,GAME-TOPIC>
-           <TELL "\"Raid Night is Thursdays,\" says Kenji. \"Or it was. Our healer's gone. You don't... heal, do you?\" He looks at you hopefully." CR>)
+           <TELL "\"Raid Night is Thursdays,\" says Kenji. \"Or it was. Our tank's gone. You don't... tank, do you?\" He looks at you hopefully." CR>)
           (<==? ,PRSI ,KENTA-TOPIC>
            <COND (,KENJI-TOLD <TELL "\"You're right here,\" says Kenji, and grins, and then looks away." CR>)
                  (T <TELL "\"I took him soup,\" says Kenji. \"Mika wouldn't let me in. She said he was contagious. She was wearing his hoodie.\"" CR>)>)
@@ -1353,8 +1686,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (ACTION YUI-F)>
 
 <ROUTINE YUI-F ()
-    <COND (<==? ,WINNER ,YUI>
-           <TELL "Yui looks at you, puzzled. (Try TALK TO, ASK ABOUT, TELL ABOUT.)" CR>)
+    <COND (<==? ,WINNER ,YUI> <ORDER ,YUI>)
           (<VERB? EXAMINE>
            <TELL "Yui Hoshino, from literature: round glasses, a cardigan with a book in every pocket, and a pencil case with a kitten on it. You've liked her for a year. You lent her pens for most of it. She never knew your name." CR>)
           (<VERB? TALK-TO> <YUI-TALK>)
@@ -1371,7 +1703,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
                          <SETG YUI-LOVE <+ ,YUI-LOVE 2>>)>
                   <TELL "Yui's eyes light up. \"Custard pudding? How did you know?\" She eats it in tiny careful spoonfuls, to make it last, and tells you about the library cat, who is called Professor, and who sleeps on the poetry." CR>)
                  (T <TELL "Yui smiles and shakes her head." CR>)>)
-          (<VERB? TELL-ABOUT ASK-ABOUT> <YUI-TOPIC>)>>
+          (<AND <VERB? TELL-ABOUT ASK-ABOUT> <==? ,PRSO ,YUI>> <YUI-TOPIC>)>>
 
 <ROUTINE YUI-TALK ("AUX" L)
     <COND (<NOT ,YUI-MET>
@@ -1405,7 +1737,8 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
           (T <TELL "You talk about books, and pudding, and nothing at all, and the hour goes very fast." CR>)>>
 
 <ROUTINE YUI-TOPIC ()
-    <COND (<==? ,PRSI ,TRUTH> <TELL-TRUTH ,YUI>)
+    <COND (<EQUAL? ,PRSI ,PERIOD-TOPIC ,PAD-PACKET ,PILL-STRIP> <PERIOD-TALK ,YUI>)
+          (<==? ,PRSI ,TRUTH> <TELL-TRUTH ,YUI>)
           (<==? ,PRSI ,FEELINGS> <CONFESS ,YUI>)
           (<EQUAL? ,PRSI ,FESTIVAL ,NIGHT-TOPIC> <ASK-OUT ,YUI>)
           (<==? ,PRSI ,KENTA-TOPIC>
@@ -1436,8 +1769,8 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     <COND (<==? .WHO ,KENJI>
            <SETG KENJI-TOLD T>
            <SETG KENJI-LOVE <+ ,KENJI-LOVE 3>>
-           <TELL "Kenji laughs. Then he stops laughing, because you've told him about the raid in second year when he tanked for six hours with a fever and made you swear never to tell anyone. Nobody else knows about that. Nobody." CR CR>
-           <TELL "\"Kenta?\" he says. \"KENTA?\" He sits down on the floor, right there. \"That's why you heal like that,\" he says faintly. \"Nobody heals like that.\" And then, much worse: \"Wait. I told you you looked NICE.\"" CR>)
+           <TELL "Kenji laughs. Then he stops laughing, because you've told him about the raid in second year when he healed for six hours with a fever and made you swear never to tell anyone. Nobody else knows about that. Nobody." CR CR>
+           <TELL "\"Kenta?\" he says. \"KENTA?\" He sits down on the floor, right there. \"That's why you hold aggro like that,\" he says faintly. \"Nobody holds aggro like that.\" And then, much worse: \"Wait. I told you you looked NICE.\"" CR>)
           (T
            <SETG YUI-TOLD T>
            <SETG YUI-LOVE <+ ,YUI-LOVE 3>>
@@ -1523,8 +1856,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (ACTION KURODA-F)>
 
 <ROUTINE KURODA-F ()
-    <COND (<==? ,WINNER ,KURODA>
-           <TELL "\"I do not take orders from first-years,\" says Kuroda. (Try TALK TO, ASK ABOUT, TELL ABOUT.)" CR>)
+    <COND (<==? ,WINNER ,KURODA> <ORDER ,KURODA>)
           (<VERB? EXAMINE>
            <TELL "Professor Kuroda, chemistry: tall, grey, and precise, in a lab coat with a fountain pen in every pocket. Students fear him. He seems to find this efficient." CR>)
           (<VERB? TALK-TO> <KURODA-TALK>)
@@ -1535,8 +1867,9 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
                   <REMOVE ,PUDDING>
                   <TELL "Kuroda accepts the pudding as if it were a sample, and puts it in the lab fridge, next to something labelled DANGER." CR>)
                  (T <TELL "\"I do not accept bribes,\" says Kuroda, \"under thirty thousand yen.\"" CR>)>)
-          (<VERB? TELL-ABOUT ASK-ABOUT>
-           <COND (<==? ,PRSI ,TRUTH> <KURODA-TRUTH>)
+          (<AND <VERB? TELL-ABOUT ASK-ABOUT> <==? ,PRSO ,KURODA>>
+           <COND (<EQUAL? ,PRSI ,PERIOD-TOPIC ,PAD-PACKET ,PILL-STRIP> <PERIOD-TALK ,KURODA>)
+                 (<==? ,PRSI ,TRUTH> <KURODA-TRUTH>)
                  (<EQUAL? ,PRSI ,TANUKI-TOPIC> <KURODA-TANUKI>)
                  (<EQUAL? ,PRSI ,CAPSULE-TOPIC ,PINK-CAPSULE>
                   <COND (<AND ,KURODA-TOLD <IN? ,PINK-CAPSULE ,PLAYER>> <CAPSULE-TO-KURODA>)
@@ -1644,6 +1977,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (FLAGS LIGHTBIT)
     (WEST TO MAIN-STREET)
     (OUT TO MAIN-STREET)
+    (GLOBAL TOILET SHOP-PADS)
     (ACTION SUNNYMART-F)>
 
 <ROUTINE SUNNYMART-F (RARG)
@@ -1659,13 +1993,13 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (ACTION TANAKA-F)>
 
 <ROUTINE TANAKA-F ()
-    <COND (<==? ,WINNER ,TANAKA> <TELL "\"Welcome to SunnyMart!\" says Mr. Tanaka, to everything." CR>)
+    <COND (<==? ,WINNER ,TANAKA> <ORDER ,TANAKA>)
           (<VERB? EXAMINE>
            <TELL "Mr. Tanaka, the manager of SunnyMart: round, cheerful, and wearing a SunnyMart cap over a SunnyMart bandana. He has never been seen anywhere else." CR>)
           (<VERB? TALK-TO>
            <COND (,HIRED <TELL "\"Five till nine!\" says Mr. Tanaka. \"Any evening but Sunday! Say WORK when you're ready!\"" CR>)
                  (T <TELL "\"Welcome to SunnyMart!\" says Mr. Tanaka. \"Looking for a JOB? You look like you're looking for a job.\"" CR>)>)
-          (<VERB? ASK-ABOUT TELL-ABOUT>
+          (<AND <VERB? ASK-ABOUT TELL-ABOUT> <==? ,PRSO ,TANAKA>>
            <COND (<==? ,PRSI ,JOB-TOPIC>
                   <COND (,HIRED <TELL "\"You've got one!\" says Mr. Tanaka. \"Five till nine!\"" CR>)
                         (T
@@ -1678,8 +2012,9 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
                  (T <TELL "\"Welcome to SunnyMart!\" says Mr. Tanaka, which is no help." CR>)>)>>
 
 <ROUTINE V-WORK ()
-    <COND (<N==? ,HERE ,SUNNYMART>
-           <TELL "You don't work here. (Mr. Tanaka at SunnyMart hires anyone who can smile.)" CR>)
+    <COND (<==? ,HERE ,MAID-CAFE> <MAID-WORK>)
+          (<N==? ,HERE ,SUNNYMART>
+           <TELL "You don't work here. (Mr. Tanaka at SunnyMart hires anyone who can smile, and Chouchou at Ribbon Maid Cafe hires anyone who sparkles.)" CR>)
           (<NOT ,HIRED>
            <TELL "\"You don't work here yet!\" says Mr. Tanaka. \"Ask me about a JOB!\"" CR>)
           (<==? ,DAY 7>
@@ -1743,6 +2078,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (FLAGS LIGHTBIT)
     (EAST TO MAIN-STREET)
     (OUT TO MAIN-STREET)
+    (GLOBAL SHOP-PADS)
     (ACTION PHARMACY-F)>
 
 <ROUTINE PHARMACY-F (RARG)
@@ -1762,7 +2098,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
            <SETG SCORE <+ ,SCORE 5>>)>>
 
 <ROUTINE SATO-F ()
-    <COND (<==? ,WINNER ,SATO> <TELL "\"Speak up, dear,\" says Mrs. Sato." CR>)
+    <COND (<==? ,WINNER ,SATO> <ORDER ,SATO>)
           (<VERB? EXAMINE>
            <TELL "Old Mrs. Sato, the pharmacist: tiny, sharp-eyed, and older than most of the drawers. She has lived in Sakuragaoka all her life, and remembers all of it." CR>)
           (<VERB? TALK-TO>
@@ -1772,8 +2108,9 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
                   <REMOVE ,PUDDING>
                   <TELL "\"For me?\" Mrs. Sato is enchanted. \"Nobody brings old ladies pudding. Nobody brings anyone pudding any more.\"" CR>)
                  (T <TELL "\"Keep it, dear,\" says Mrs. Sato." CR>)>)
-          (<VERB? ASK-ABOUT TELL-ABOUT>
-           <COND (<EQUAL? ,PRSI ,TANUKI-TOPIC ,CAPSULE-TOPIC ,PINK-CAPSULE ,STATUE>
+          (<AND <VERB? ASK-ABOUT TELL-ABOUT> <==? ,PRSO ,SATO>>
+           <COND (<EQUAL? ,PRSI ,PERIOD-TOPIC ,PAD-PACKET ,PILL-STRIP> <PERIOD-TALK ,SATO>)
+                 (<EQUAL? ,PRSI ,TANUKI-TOPIC ,CAPSULE-TOPIC ,PINK-CAPSULE ,STATUE>
                   <TELL "\"The tanuki of Sakuragaoka? Oh, dear. My mother used to say: on rainy nights he sets up his machine in the alley behind Sakura Heights, after nine. A new you is a hundred yen. Your old self costs more: ten thousand, she said, though prices go up. And it has to be by the full moon, or it sticks. Ask him yourself, if you find him. He likes a chat. He likes a sweet.\"" CR>
                   <LEARN-LEGEND>)
                  (<==? ,PRSI ,RAIN-TOPIC>
@@ -1790,12 +2127,13 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (FLAGS LIGHTBIT)
     (NORTH TO MAIN-STREET)
     (EAST TO SECOND-CHANCE)
+    (WEST TO STATION-ROAD)
     (SOUTH TO PARK)
     (ACTION LOWER-STREET-F)>
 
 <ROUTINE LOWER-STREET-F (RARG)
     <COND (<==? .RARG ,M-LOOK>
-           <TELL "The bottom of the shopping street, where the arcade gives out. Second Chance, a secondhand clothes shop with a rail of bargains outside, is east. South, the cherry trees of the riverside park, and north, the rest of the street.">
+           <TELL "The bottom of the shopping street, where the arcade gives out. Second Chance, a secondhand clothes shop with a rail of bargains outside, is east. Station Road, all neon, runs off west. South, the cherry trees of the riverside park, and north, the rest of the street.">
            <SKY>
            <CRLF>)>>
 
@@ -1805,6 +2143,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (FLAGS LIGHTBIT)
     (WEST TO LOWER-STREET)
     (OUT TO LOWER-STREET)
+    (GLOBAL MIRROR)
     (ACTION SECOND-CHANCE-F)>
 
 <ROUTINE SECOND-CHANCE-F (RARG)
@@ -1818,12 +2157,12 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (ACTION GORO-F)>
 
 <ROUTINE GORO-F ()
-    <COND (<==? ,WINNER ,GORO> <TELL "\"Mm,\" says Goro." CR>)
+    <COND (<==? ,WINNER ,GORO> <ORDER ,GORO>)
           (<VERB? EXAMINE>
            <TELL "Goro, of Second Chance: big, bearded, and gentle, with a tape measure round his neck and a mended cardigan with elbow patches." CR>)
           (<VERB? TALK-TO>
            <TELL "\"Everything here's had one owner already,\" says Goro. \"Hand-me-downs, I call them. Good clothes deserve a second life.\" He looks at you, kindly. \"So do people.\"" CR>)
-          (<VERB? ASK-ABOUT TELL-ABOUT>
+          (<AND <VERB? ASK-ABOUT TELL-ABOUT> <==? ,PRSO ,GORO>>
            <COND (<==? ,PRSI ,GOWN>
                   <TELL "\"Princess Seren's Moonveil gown,\" says Goro. \"From that game. Somebody made it for a cosplay contest and never wore it. Four thousand yen, and it took her a year.\"" CR>)
                  (<==? ,PRSI ,BUNNY-TEE> <TELL "\"Twelve hundred,\" says Goro. \"It wants a cute skirt.\"" CR>)
@@ -1878,6 +2217,666 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
           (<VERB? ENTER SWIM> <TELL "It's April. No." CR>)>>
 
 ;"==========================================================================="
+;" Station Road: Galaxy Arcade, Ribbon Maid Cafe, Petal Boutique"
+;"==========================================================================="
+
+<ROOM STATION-ROAD
+    (IN ROOMS)
+    (DESC "Station Road")
+    (FLAGS LIGHTBIT)
+    (EAST TO LOWER-STREET)
+    (NORTH TO ARCADE)
+    (SOUTH TO MAID-CAFE)
+    (WEST TO PETAL)
+    (ACTION STATION-ROAD-F)>
+
+<ROUTINE STATION-ROAD-F (RARG)
+    <COND (<==? .RARG ,M-LOOK>
+           <TELL "Station Road, the loud end of town, where the students go: Galaxy Arcade's neon star flickers to the north, a pink awning with a ribbon on it says RIBBON MAID CAFE to the south, and to the west, behind a very clean window, is Petal Boutique, where Mika works. The shopping street is back east.">
+           <SKY>
+           <CRLF>)>>
+
+<ROOM ARCADE
+    (IN ROOMS)
+    (DESC "Galaxy Arcade")
+    (FLAGS LIGHTBIT)
+    (SOUTH TO STATION-ROAD)
+    (OUT TO STATION-ROAD)
+    (GLOBAL TOILET)
+    (ACTION ARCADE-F)>
+
+<ROUTINE ARCADE-F (RARG)
+    <COND (<==? .RARG ,M-LOOK>
+           <TELL "Galaxy Arcade: a dark, carpeted cave of blinking cabinets, rhythm games and the smell of hot electronics and fizzy grape. By the door, a pink crane game full of plushies sits under a sign that says ONE PLAY 100 YEN, GOOD LUCK! At the back, a big two-seat cabinet runs STARFALL: ARENA. The street is south." CR>)>>
+
+<OBJECT CRANE
+    (IN ARCADE)
+    (DESC "crane game")
+    (SYNONYM CRANE CLAW PLUSHIES)
+    (ADJECTIVE CRANE PINK CLAW)
+    (FLAGS NDESCBIT)
+    (ACTION CRANE-F)>
+
+<ROUTINE CRANE-F ()
+    <COND (<VERB? EXAMINE>
+           <TELL "A glass box full of plushies: cats, rabbits, a startled-looking octopus, and, wedged right at the back, a fat tanuki with a leaf on its head. The claw looks like it couldn't lift a sock." CR>)
+          (<VERB? PLAY PUSH TURN-IT USE>
+           <COND (<NOT <IN? ,PLUSH ,CRANE-SPOT>>
+                  <TELL "You've already won the tanuki. The rest of the plushies look at you reproachfully." CR>)
+                 (<L? ,YEN 1> <TELL "One play is a hundred yen, and you haven't got it." CR>)
+                 (T
+                  <SETG YEN <- ,YEN 1>>
+                  <SETG CRANE-TRIES <+ ,CRANE-TRIES 1>>
+                  <COND (<OR <G=? ,CRANE-TRIES 3>
+                             <AND <IN? ,KENJI ,HERE> <G=? ,CRANE-TRIES 2>>>
+                         <MOVE ,PLUSH ,PLAYER>
+                         <TELL "You drop a hundred yen in and steer the claw over the tanuki">
+                         <COND (<IN? ,KENJI ,HERE> <TELL ", with Kenji at your shoulder whispering \"left, left, LEFT, now\"">)>
+                         <TELL ". The claw comes down, closes on the leaf, and, against every law of physics and arcades, lifts. It wobbles all the way to the chute. THUNK." CR CR>
+                         <TELL "You have a fat tanuki plushie with a leaf on its head." CR>)
+                        (T
+                         <TELL "A hundred yen. The claw swings down, brushes the tanuki's leaf lovingly, and comes up with nothing. ">
+                         <COND (<IN? ,KENJI ,HERE> <TELL "\"It's rigged,\" Kenji says. \"Again. Go left.\"" CR>)
+                               (T <TELL "It always does that the first time, people say." CR>)>)>)>)
+          (<VERB? ATTACK> <TELL "A man in a Galaxy Arcade waistcoat clears his throat at you." CR>)>>
+
+<OBJECT CRANE-SPOT>
+
+<OBJECT PLUSH
+    (IN CRANE-SPOT)
+    (DESC "tanuki plushie")
+    (SYNONYM PLUSHIE PLUSH TOY TANUKI)
+    (ADJECTIVE FAT TANUKI PLUSH)
+    (FLAGS TAKEBIT)
+    (ACTION PLUSH-F)>
+
+<ROUTINE PLUSH-F ()
+    <COND (<VERB? EXAMINE>
+           <TELL "A fat tanuki plushie with a leaf on its head and a very smug face. Kenji has been trying to win it all week." CR>)
+          (<VERB? RUB KISS> <TELL "It's very soft. It looks smug about that too." CR>)>>
+
+<OBJECT CABINET
+    (IN ARCADE)
+    (DESC "STARFALL: ARENA cabinet")
+    (SYNONYM CABINET ARENA MACHINE GAME STARFALL)
+    (ADJECTIVE STARFALL ARENA TWO-SEAT BIG ARCADE)
+    (FLAGS NDESCBIT)
+    (ACTION CABINET-F)>
+
+<ROUTINE CABINET-F ()
+    <COND (<VERB? EXAMINE>
+           <TELL "A big two-seat cabinet running STARFALL: ARENA, the arcade spin-off, with a joystick and a ring of buttons for each player. The high-score table is all KENJI, and at the very top, from last month, IRONBARK." CR>)
+          (<VERB? PLAY USE PUSH>
+           <COND (<IN? ,KENJI ,HERE>
+                  <COND (<==? ,KENJI-PLAYED ,DAY>
+                         <TELL "You play another round with Kenji. You win. You always win, together." CR>)
+                        (T
+                         <SETG KENJI-PLAYED ,DAY>
+                         <SETG KENJI-LOVE <+ ,KENJI-LOVE 1>>
+                         <TELL "You slide into the second seat. Kenji blinks, then grins and feeds in two coins. You take the tank, out of habit; he heals, out of habit; and for three rounds you are the best team in Galaxy Arcade, which a small crowd gathers to confirm." CR CR>
+                         <COND (,KENJI-TOLD
+                                <TELL "\"Just like old times,\" he says, and bumps your shoulder with his." CR>)
+                               (T
+                                <TELL "Kenji takes his hands off the stick. \"You hold aggro exactly like Kenta,\" he says slowly. \"EXACTLY like Kenta.\" He looks at you for a long moment, then shakes his head. \"Must run in the family.\"" CR>)>)>)
+                 (T <TELL "You play a round alone and top the table as KANA. It isn't the same without a healer." CR>)>)>>
+
+<ROOM MAID-CAFE
+    (IN ROOMS)
+    (DESC "Ribbon Maid Cafe")
+    (FLAGS LIGHTBIT)
+    (NORTH TO STATION-ROAD)
+    (OUT TO STATION-ROAD)
+    (GLOBAL TOILET)
+    (ACTION MAID-CAFE-F)>
+
+<ROUTINE MAID-CAFE-F (RARG)
+    <COND (<==? .RARG ,M-LOOK>
+           <TELL "Ribbon Maid Cafe: pink walls, white lace, a cat calendar behind the counter, and a menu where everything comes with a heart drawn on it. Maids in frilled aprons glide between the tables saying \"welcome home!\" The street is north." CR>)
+          (<AND <==? .RARG ,M-ENTER> <IN? ,YUI ,HERE> <NOT ,YUI-MAID-SEEN>>
+           <SETG YUI-MAID-SEEN T>
+           <SETG YUI-LOVE <+ ,YUI-LOVE 1>>
+           <TELL "\"Welcome home, mist...\" The maid at the door, in a frilled apron with a big pink ribbon in her hair, stops halfway through her bow. It's Yui. She goes white, then pink, then a colour beyond pink." CR CR>
+           <TELL "\"Please,\" she whispers, \"PLEASE don't tell Kenji. Or anyone. Or the literature department. Or my mother.\" She pushes her glasses up. \"It pays for books,\" she says, with dignity, and shows you to a table." CR CR>)>>
+
+<OBJECT CHOUCHOU
+    (DESC "Chouchou")
+    (SYNONYM CHOUCHOU MANAGER BUTTERFLY)
+    (FLAGS PERSONBIT NARTICLEBIT)
+    (ACTION CHOUCHOU-F)>
+
+<ROUTINE CHOUCHOU-F ()
+    <COND (<==? ,WINNER ,CHOUCHOU> <ORDER ,CHOUCHOU>)
+          (<VERB? EXAMINE>
+           <TELL "Chouchou, the manager of Ribbon Maid Cafe: tall, glittering, in a waistcoat embroidered with butterflies, with eyeliner you could cut yourself on." CR>)
+          (<VERB? TALK-TO>
+           <COND (,MAID-HIRED
+                  <TELL "\"My SPARKLE!\" says Chouchou. \"Five till nine, honey. Say WORK and I'll find you an apron.\"" CR>)
+                 (T
+                  <TELL "\"Welcome home, mistress! ...Oh, honey, you're not a customer, you're a CANDIDATE. I can tell.\" He looks you up and down. \"Ask me about a JOB.\"" CR>)>)
+          (<AND <VERB? ASK-ABOUT TELL-ABOUT> <==? ,PRSO ,CHOUCHOU>>
+           <COND (<EQUAL? ,PRSI ,PERIOD-TOPIC ,PAD-PACKET ,PILL-STRIP> <PERIOD-TALK ,CHOUCHOU>)
+                 (<==? ,PRSI ,JOB-TOPIC>
+                  <COND (,MAID-HIRED <TELL "\"You HAVE a job, honey. Five till nine. Say WORK.\"" CR>)
+                        (<N==? <OUTFIT-LOOK> ,LK-CUTE>
+                         <TELL "\"A maid! Thirteen hundred an hour, five till nine, and TIPS, if you sparkle. But cute is the uniform, honey; sparkle is the job.\" He looks at your outfit. \"Come back CUTE, and we'll talk.\"" CR>)
+                        (T
+                         <SETG AUDITION T>
+                         <TELL "Chouchou claps his hands. \"Cute! Cute is the uniform, honey; sparkle is the job. Thirteen hundred an hour and tips. Audition time.\" He makes a heart with his hands. \"Moe moe KYUN. Hands like a heart. From the diaphragm. Your turn.\" (Say MOE MOE KYUN.)" CR>)>)
+                 (<==? ,PRSI ,YUI>
+                  <TELL "\"Yui's our best maid, and she'd die if her friends knew,\" says Chouchou. \"Isn't that the sweetest thing?\"" CR>)
+                 (<==? ,PRSI ,OMURICE>
+                  <TELL "\"Omurice with a ketchup heart, twelve hundred yen,\" says Chouchou. \"The heart is free. The love is extra.\"" CR>)
+                 (<==? ,PRSI ,KYUN>
+                  <TELL "\"Moe moe KYUN. Hands like a heart. From the diaphragm.\"" CR>)
+                 (T <TELL "\"Chouchou,\" he says, apropos of nothing. \"It means butterfly. It means me.\"" CR>)>)>>
+
+<OBJECT OMURICE
+    (IN MAID-CAFE)
+    (DESC "omurice")
+    (SYNONYM OMURICE OMELETTE MENU)
+    (ADJECTIVE KETCHUP)
+    (FLAGS TAKEBIT EDIBLEBIT VOWELBIT NDESCBIT)
+    (PRICE 12)
+    (GDESC "Omurice on the menu: an omelette over ketchup rice, with a heart drawn on top in ketchup by your maid. Twelve hundred yen.")
+    (ACTION OMURICE-F)>
+
+<ROUTINE OMURICE-F ()
+    <COND (<AND <VERB? BUY> <G? <GETP ,OMURICE ,P?PRICE> 0>>
+           <COND (<SALE-CHECK>
+                  <COND (<0? <GETP ,OMURICE ,P?PRICE>>
+                         <REMOVE ,OMURICE>
+                         <SERVE-OMURICE>)>
+                  <RTRUE>)>)
+          (<SALE-CHECK> <RTRUE>)
+          (<VERB? EXAMINE> <TELL <GETP ,OMURICE ,P?GDESC> CR>)>>
+
+<ROUTINE SERVE-OMURICE ()
+    <CRLF>
+    <COND (<IN? ,YUI ,HERE>
+           <TELL "Yui brings it, very carefully, and kneels by your table with the ketchup bottle. Her hand shakes a little. She draws a heart on the omelette, and then, after a moment, a smaller one inside it. \"Moe moe kyun,\" she whispers, scarlet, and flees." CR>
+           <COND (<NOT ,YUI-OMURICE>
+                  <SETG YUI-OMURICE T>
+                  <SETG YUI-LOVE <+ ,YUI-LOVE 1>>)>)
+          (T
+           <TELL "A maid brings it and draws a heart on the omelette in ketchup with the speed of long practice. \"Moe moe kyun!\"" CR>)>
+    <TELL "It's delicious. You eat every bite." CR>
+    ;"There's always more omurice"
+    <PUTP ,OMURICE ,P?PRICE 12>
+    <MOVE ,OMURICE ,MAID-CAFE>>
+
+<ROUTINE MAID-WORK ()
+    <COND (<NOT ,MAID-HIRED>
+           <TELL "\"Honey, you don't work here yet,\" says Chouchou. \"Ask me about a JOB.\"" CR>)
+          (<==? ,DAY 7>
+           <TELL "\"Sunday? Sakura Night!\" says Chouchou. \"Go and sparkle under the lanterns. Shoo!\"" CR>)
+          (<==? ,WORKED-DAY ,DAY>
+           <TELL "You've already done a shift today." CR>)
+          (<==? ,PHASE ,PH-DAY>
+           <TELL "\"Five till nine, honey!\" says Chouchou. (Or WAIT FOR EVENING.)" CR>)
+          (<==? ,PHASE ,PH-NIGHT>
+           <TELL "\"We're closing, honey. Tomorrow!\"" CR>)
+          (T
+           <SETG WORKED-DAY ,DAY>
+           <SETG SHIFTS <+ ,SHIFTS 1>>
+           <SETG MAID-SHIFTS <+ ,MAID-SHIFTS 1>>
+           <SETG YEN <+ ,YEN 57>>
+           <COND (<==? ,SHIFTS 1> <SETG SCORE <+ ,SCORE 5>>)>
+           <TELL "Chouchou ties a frilled apron round your waist and a pink ribbon in your hair, and pushes you out onto the floor. \"Welcome home, master!\" you say, two hundred times. You draw ketchup hearts. You lose at rock-paper-scissors to a salaryman on purpose, which is apparently the job." CR>
+           <COND (<IN? ,YUI ,HERE>
+                  <SETG YUI-LOVE <+ ,YUI-LOVE 1>>
+                  <TELL CR "Yui works the other side of the room. Every time you pass each other with a tray she mouths \"moe moe KYUN\" at you, deadpan, and you nearly drop it. At the end of the night she gives you half her pudding." CR>)>
+           <TELL CR "At nine Chouchou counts out your pay: ">
+           <PRINT-YEN 52>
+           <TELL ", and ">
+           <PRINT-YEN 5>
+           <TELL " in tips, because you sparkle. You have ">
+           <PRINT-YEN ,YEN>
+           <TELL " now." CR CR>
+           <SET-PHASE ,PH-NIGHT>)>>
+
+<ROOM PETAL
+    (IN ROOMS)
+    (DESC "Petal Boutique")
+    (FLAGS LIGHTBIT)
+    (EAST TO STATION-ROAD)
+    (OUT TO STATION-ROAD)
+    (GLOBAL MIRROR TOILET)
+    (ACTION PETAL-F)>
+
+<ROUTINE PETAL-F (RARG)
+    <COND (<==? .RARG ,M-LOOK>
+           <TELL "Petal Boutique: white floors, black rails with very few things on them, and lighting that makes everybody look expensive. A sign says TOUCH WITH YOUR EYES. There's a fitting room behind a silk curtain, where you can change. Station Road is east." CR>)>>
+
+<OBJECT KANZAKI
+    (DESC "Ms. Kanzaki")
+    (SYNONYM KANZAKI OWNER)
+    (ADJECTIVE MS)
+    (FLAGS PERSONBIT FEMALEBIT NARTICLEBIT)
+    (ACTION KANZAKI-F)>
+
+<ROUTINE KANZAKI-F ()
+    <COND (<==? ,WINNER ,KANZAKI> <ORDER ,KANZAKI>)
+          (<VERB? EXAMINE>
+           <TELL "Ms. Kanzaki, who owns Petal Boutique: all in black, with silver hair cut like a blade and reading glasses on a chain she has never been seen to use." CR>)
+          (<VERB? TALK-TO>
+           <TELL "\"Welcome to Petal. Touch with your eyes.\" Ms. Kanzaki looks at you over her glasses. \"Kanzaki. I own this shop. Your sister works for me. She talks about you constantly. CONSTANTLY.\"" CR>)
+          (<AND <VERB? ASK-ABOUT TELL-ABOUT> <==? ,PRSO ,KANZAKI>>
+           <COND (<EQUAL? ,PRSI ,PERIOD-TOPIC ,PAD-PACKET ,PILL-STRIP> <PERIOD-TALK ,KANZAKI>)
+                 (<==? ,PRSI ,JOB-TOPIC> <TELL "\"No vacancies. Your sister talks enough for two.\"" CR>)
+                 (<==? ,PRSI ,MIKA> <TELL "\"Your sister has the best eye in Sakuragaoka,\" says Ms. Kanzaki, \"and the worst sense of time. Don't tell her I said the first part.\"" CR>)
+                 (<EQUAL? ,PRSI ,LACE-BRA ,LACE-KNICKERS ,SLIP-DRESS>
+                  <TELL "\"The spring line is silk and black and a little bit dangerous,\" says Ms. Kanzaki. \"Like me.\"" CR>)
+                 (T <TELL "Ms. Kanzaki raises one perfectly drawn eyebrow, and that is all." CR>)>)>>
+
+;"==========================================================================="
+;" The rest of the flat: the bathroom and Mika's room"
+;"==========================================================================="
+
+<ROOM BATHROOM
+    (IN ROOMS)
+    (DESC "Bathroom")
+    (FLAGS LIGHTBIT)
+    (EAST TO FLAT)
+    (OUT TO FLAT)
+    (GLOBAL MIRROR TOILET)
+    (ACTION BATHROOM-F)>
+
+<ROUTINE BATHROOM-F (RARG)
+    <COND (<==? .RARG ,M-LOOK>
+           <TELL "The flat's tiny bathroom, all white tiles and steam stains: a toilet with a heated seat and more buttons than a cockpit, a sink crowded with Mika's bottles, a deep square Japanese bathtub, and a mirrored cabinet on the wall (">
+           <COND (<FSET? ,BATH-CABINET ,OPENBIT> <TELL "open">) (T <TELL "shut">)>
+           <TELL "). The main room is east." CR>)>>
+
+<OBJECT TOILET
+    (IN LOCAL-GLOBALS)
+    (DESC "toilet")
+    (SYNONYM TOILET LOO WC SEAT)
+    (ADJECTIVE HEATED)
+    (FLAGS NDESCBIT)
+    (ACTION TOILET-F)>
+
+<ROUTINE TOILET-F ()
+    <COND (<VERB? EXAMINE>
+           <COND (<==? ,HERE ,BATHROOM>
+                  <TELL "A Japanese toilet with a heated seat and a control panel of eleven buttons, four of which you understand. Mika says the twelfth button is a myth." CR>)
+                 (T <TELL "A toilet, in a cubicle, with a hook on the door for your bag." CR>)>)
+          (<VERB? USE ENTER SIT-ON> <USE-LOO>)
+          (<VERB? PUSH> <TELL "You press a button at random. A jet of warm water hits the back of the bowl, and you leap back with a yelp." CR>)>>
+
+<OBJECT SINK
+    (IN BATHROOM)
+    (DESC "sink")
+    (SYNONYM SINK BASIN TAP BOTTLES SERUMS)
+    (FLAGS NDESCBIT)
+    (ACTION SINK-F)>
+
+<ROUTINE SINK-F ()
+    <COND (<VERB? EXAMINE>
+           <TELL "A small white sink, under siege: Mika's cleanser, toner, essence, serum, other serum, sunscreen, and a single bar of soap that belongs to you and is ashamed of itself." CR>)
+          (<VERB? USE RUB TURN-IT OPEN>
+           <TELL "You wash your hands and your face. In the mirror, the girl washes hers." CR>)>>
+
+<OBJECT BATHTUB
+    (IN BATHROOM)
+    (DESC "bathtub")
+    (SYNONYM BATHTUB TUB BATH OFURO)
+    (ADJECTIVE DEEP SQUARE JAPANESE)
+    (FLAGS NDESCBIT)
+    (ACTION BATHTUB-F)>
+
+<ROUTINE BATHTUB-F ()
+    <COND (<VERB? EXAMINE>
+           <TELL "A deep, square tub, the kind you sit in up to your chin. Wash first, on the stool, then soak: Mika has explained this twice and drawn a diagram." CR>)
+          (<VERB? ENTER USE SIT-ON TAKE FILL>
+           <TELL "You wash on the little stool, then run the bath as hot as you can stand and sink into it up to your chin. ">
+           <COND (<==? ,PERIOD 1>
+                  <SETG RELIEF 40>
+                  <TELL "The heat soaks into the ache low in your stomach and, very slowly, unknots it. You stay until your fingers wrinkle." CR>)
+                 (T <TELL "Everything is warm, and quiet, and for twenty minutes nothing is complicated at all." CR>)>)>>
+
+<OBJECT BATH-CABINET
+    (IN BATHROOM)
+    (DESC "bathroom cabinet")
+    (SYNONYM CABINET CUPBOARD)
+    (ADJECTIVE BATHROOM MIRRORED)
+    (FLAGS NDESCBIT CONTBIT OPENABLEBIT SEARCHBIT)
+    (CAPACITY 50)
+    (ACTION BATH-CABINET-F)>
+
+<ROUTINE BATH-CABINET-F ()
+    <COND (<AND <VERB? EXAMINE> <NOT <FSET? ,BATH-CABINET ,OPENBIT>>>
+           <TELL "A mirrored cabinet over the sink. It's shut." CR>)
+          (<VERB? EXAMINE SEARCH>
+           <TELL "Toothpaste, plasters, a hair dryer, four kinds of hair oil">
+           <COND (<FIRST? ,BATH-CABINET> <TELL ", and " >  <PRINT-CONTENTS ,BATH-CABINET>)>
+           <TELL "." CR>)>>
+
+<ROOM MIKA-ROOM
+    (IN ROOMS)
+    (DESC "Mika's Room")
+    (FLAGS LIGHTBIT)
+    (WEST TO FLAT)
+    (OUT TO FLAT)
+    (ACTION MIKA-ROOM-F)>
+
+<ROUTINE MIKA-ROOM-F (RARG)
+    <COND (<==? .RARG ,M-LOOK>
+           <TELL "Mika's room is the opposite of yours: a futon folded away with military neatness, a sewing machine on a low desk, a dressmaker's dummy wearing half a jacket, and a wall of fashion magazines in colour order. Pinned above the desk is a photo of the two of you as children, you in a cardboard crown, Mika in a tablecloth she had made into a ballgown. The main room is west." CR>)>>
+
+<OBJECT SEWING-MACHINE
+    (IN MIKA-ROOM)
+    (DESC "sewing machine")
+    (SYNONYM MACHINE DUMMY JACKET)
+    (ADJECTIVE SEWING DRESSMAKER)
+    (FLAGS NDESCBIT)
+    (ACTION MIKA-STUFF-F)>
+
+<OBJECT MAGAZINES
+    (IN MIKA-ROOM)
+    (DESC "magazines")
+    (SYNONYM MAGAZINES MAGAZINE)
+    (ADJECTIVE FASHION)
+    (FLAGS NDESCBIT PLURALBIT)
+    (ACTION MIKA-STUFF-F)>
+
+<OBJECT PHOTO
+    (IN MIKA-ROOM)
+    (DESC "photo")
+    (SYNONYM PHOTO PHOTOGRAPH PICTURE)
+    (FLAGS NDESCBIT)
+    (ACTION MIKA-STUFF-F)>
+
+<ROUTINE MIKA-STUFF-F ()
+    <COND (<VERB? EXAMINE READ>
+           <COND (<==? ,PRSO ,PHOTO>
+                  <TELL "You, aged six, in a cardboard crown, scowling; Mika, aged ten, in a tablecloth ballgown, radiant. Even then she was dressing people. Even then you let her." CR>)
+                 (<==? ,PRSO ,MAGAZINES>
+                  <TELL "Years of fashion magazines, in colour order: a rainbow of spines. Some pages are folded down. One is circled: SPRING LINE, PETAL BOUTIQUE." CR>)
+                 (T <TELL "The dummy wears half a jacket in navy wool, pinned and chalked. The sewing machine has a sticky note on it: DO NOT TOUCH, KANA, I MEAN IT." CR>)>)
+          (<VERB? TAKE PUSH USE>
+           <TELL "Mika would kill you. Slowly. With pinking shears." CR>)>>
+
+;"==========================================================================="
+;" The first period: Wednesday and Thursday"
+;"==========================================================================="
+
+<GLOBAL PERIOD 0>      ;"0 not yet, 1 now, 2 over"
+<GLOBAL PADS 8>        ;"pads in your packet"
+<GLOBAL PILLS 0>       ;"painkillers"
+<GLOBAL PROT 0>        ;"turns till you need to change"
+<GLOBAL OVERDUE 0>     ;"turns since you needed to"
+<GLOBAL RELIEF 0>      ;"turns of cramp relief left"
+<GLOBAL CRAMP-T 0>
+<GLOBAL YUI-PADS <>>
+<GLOBAL LOO-ONCE <>>
+
+<CONSTANT PERIOD-DAY 3>
+<CONSTANT PAD-TURNS 40>
+
+<OBJECT PERIOD-TOPIC
+    (IN GLOBAL-OBJECTS)
+    (DESC "periods")
+    (SYNONYM PERIOD PERIODS CRAMPS CRAMP)
+    (ADJECTIVE MY FIRST)
+    (FLAGS NARTICLEBIT)
+    (ACTION TOPIC-F)>
+
+<OBJECT PAD-PACKET
+    (IN BATH-CABINET)
+    (DESC "packet of pads")
+    (SYNONYM PADS PAD PACKET)
+    (ADJECTIVE SANITARY)
+    (FLAGS TAKEBIT)
+    (GENERIC PADS-GENERIC)
+    (ACTION PAD-PACKET-F)>
+
+<ROUTINE PAD-PACKET-F ()
+    <COND (<VERB? EXAMINE>
+           <TELL "A soft plastic packet of pads. ">
+           <COND (<0? ,PADS> <TELL "It's empty. Kusuri-ya sells more, and so does SunnyMart." CR>)
+                 (T <TELL N ,PADS " left." CR>)>)
+          (<VERB? USE WEAR> <CHANGE-PAD>)>>
+
+<OBJECT SHOP-PADS
+    (IN LOCAL-GLOBALS)
+    (DESC "pads on the shelf")
+    (SYNONYM PADS PAD PACKET PACKETS)
+    (ADJECTIVE SANITARY SHELF)
+    (FLAGS NDESCBIT NARTICLEBIT)
+    (GENERIC PADS-GENERIC)
+    (ACTION SHOP-PADS-F)>
+
+<ROUTINE PADS-GENERIC (TBL "AUX" (MAX <GETB .TBL 0>) O BUYING)
+    <SET BUYING <EQUAL? ,P-V-WORD ,W?BUY ,W?PURCHASE>>
+    <DO (I 1 .MAX) (END <RFALSE>)
+        <SET O <GET/B .TBL .I>>
+        <COND (.BUYING <COND (<EQUAL? .O ,SHOP-PADS ,SHOP-PILLS> <RETURN .O>)>)
+              (<NOT <EQUAL? .O ,SHOP-PADS ,SHOP-PILLS>> <RETURN .O>)>>>
+
+<ROUTINE SHOP-PADS-F ()
+    <COND (<VERB? EXAMINE>
+           <TELL "A shelf of pads, in more sizes and shapes than seems strictly necessary. A packet of eight is 400 yen." CR>)
+          (<VERB? TAKE> <TELL "You'd have to BUY a packet." CR>)
+          (<VERB? BUY>
+           <COND (<NOT <OR <AND <==? ,HERE ,PHARMACY> <IN? ,SATO ,HERE>>
+                           <AND <==? ,HERE ,SUNNYMART> <IN? ,TANAKA ,HERE>>>>
+                  <TELL "There's nobody at the till." CR>)
+                 (<L? ,YEN 4> <TELL "They're 400 yen, and you haven't got it." CR>)
+                 (T
+                  <SETG YEN <- ,YEN 4>>
+                  <SETG PADS <+ ,PADS 8>>
+                  <MOVE ,PAD-PACKET ,PLAYER>
+                  <COND (<==? ,HERE ,PHARMACY>
+                         <TELL "Mrs. Sato puts the packet in a paper bag, folds the top over twice, and hands it to you without a flicker. \"Painkillers before it gets bad, dear, not after.\"">)
+                        (T <TELL "Mr. Tanaka rings them up with exactly the same cheerful face he uses for onigiri, which you appreciate more than you can say.">)>
+                  <TELL " (You have " N ,PADS " pads now, and ">
+                  <PRINT-YEN ,YEN>
+                  <TELL ".)" CR>)>)>>
+
+<OBJECT PILL-STRIP
+    (DESC "strip of painkillers")
+    (SYNONYM PAINKILLER PILLS PILL STRIP TABLETS)
+    (FLAGS TAKEBIT)
+    (GENERIC PADS-GENERIC)
+    (ACTION PILLS-F)>
+
+<ROUTINE PILLS-F ()
+    <COND (<VERB? EXAMINE>
+           <TELL "A foil strip of painkillers. " N ,PILLS " left. One at a time, with water, and not on an empty stomach." CR>)
+          (<AND <VERB? TAKE EAT USE> <IN? ,PILL-STRIP ,PLAYER>>
+           <COND (<0? ,PILLS> <TELL "The strip is empty." CR>)
+                 (T
+                  <SETG PILLS <- ,PILLS 1>>
+                  <SETG RELIEF 60>
+                  <TELL "You take a painkiller, with water. ">
+                  <COND (<==? ,PERIOD 1> <TELL "Twenty minutes later the fist inside you lets go, finger by finger.">)
+                        (T <TELL "It doesn't do much, because nothing hurts.">)>
+                  <TELL " (" N ,PILLS " left.)" CR>)>)>>
+
+<OBJECT SHOP-PILLS
+    (IN PHARMACY)
+    (DESC "painkillers on the counter")
+    (SYNONYM PAINKILLER PILLS TABLETS)
+    (FLAGS NDESCBIT NARTICLEBIT)
+    (GENERIC PADS-GENERIC)
+    (ACTION SHOP-PILLS-F)>
+
+<ROUTINE SHOP-PILLS-F ()
+    <COND (<VERB? EXAMINE> <TELL "Painkillers, six to a strip, 600 yen." CR>)
+          (<VERB? TAKE> <TELL "You'd have to BUY them." CR>)
+          (<VERB? BUY>
+           <COND (<NOT <IN? ,SATO ,HERE>> <TELL "There's nobody at the till." CR>)
+                 (<L? ,YEN 6> <TELL "They're 600 yen, and you haven't got it." CR>)
+                 (T
+                  <SETG YEN <- ,YEN 6>>
+                  <SETG PILLS <+ ,PILLS 6>>
+                  <MOVE ,PILL-STRIP ,PLAYER>
+                  <TELL "\"One at a time, with water, and eat something first,\" says Mrs. Sato, and makes you say it back to her. (You have " N ,PILLS " painkillers now.)" CR>)>)>>
+
+<OBJECT HOT-BOTTLE
+    (DESC "hot-water bottle")
+    (SYNONYM BOTTLE COVER)
+    (ADJECTIVE HOT WATER HOT-WATER BEAR)
+    (FLAGS TAKEBIT)
+    (ACTION HOT-BOTTLE-F)>
+
+<ROUTINE HOT-BOTTLE-F ()
+    <COND (<VERB? EXAMINE>
+           <TELL "An old rubber hot-water bottle in a knitted bear cover, missing one ear. It was yours when you were six and had chickenpox. Mika kept it." CR>)
+          (<VERB? USE FILL HUG>
+           <COND (<NOT <EQUAL? ,HERE ,FLAT ,YOUR-ROOM ,MIKA-ROOM ,BATHROOM>>
+                  <TELL "The hot-water bottle needs a kettle and a sofa. Home." CR>)
+                 (T
+                  <SETG RELIEF 40>
+                  <TELL "You fill the bear from the kettle, curl up round it, and hold it against your stomach. ">
+                  <COND (<==? ,PERIOD 1> <TELL "The heat seeps into the ache and loosens it, the way it did when you were six." CR>)
+                        (T <TELL "It's lovely, even though nothing hurts." CR>)>)>)>>
+
+<SYNTAX HUG OBJECT = V-HUG>
+<VERB-SYNONYM HUG CUDDLE HOLD>
+<ROUTINE V-HUG ()
+    <COND (<FSET? ,PRSO ,PERSONBIT> <TELL D ,PRSO " looks startled, then pats you on the back." CR>)
+          (T <TELL "You hug " T ,PRSO ". It doesn't hug back." CR>)>>
+
+<SYNTAX CHANGE OBJECT = V-CHANGE>
+<SYNTAX CHANGE = V-CHANGE>
+<ROUTINE V-CHANGE ()
+    <COND (<AND ,PRSO <FSET? ,PRSO ,WEARBIT>> <TELL "Just WEAR what you want to change into." CR>)
+          (T <CHANGE-PAD>)>>
+
+<SYNTAX PEE = V-PEE>
+<VERB-SYNONYM PEE WEE>
+<ROUTINE V-PEE () <USE-LOO>>
+
+<ROUTINE LOO-HERE? ()
+    <EQUAL? ,HERE ,BATHROOM ,LADIES ,MAID-CAFE ,ARCADE ,SUNNYMART ,PETAL>>
+
+<ROUTINE USE-LOO ()
+    <COND (<NOT <LOO-HERE?>>
+           <TELL "There's no toilet here. ">
+           <COND (<EQUAL? ,HERE ,FLAT ,YOUR-ROOM ,MIKA-ROOM> <TELL "The bathroom's off the main room, to the west." CR>)
+                 (<==? ,HERE ,TOILETS> <TELL "The ladies' is east." CR>)
+                 (<EQUAL? ,HERE ,CAMPUS ,LECTURE-HALL ,CHEM-LAB> <TELL "The ladies' is south of the main corridor, then east." CR>)
+                 (T <TELL "Home, or the ladies' on campus, or one of the shops and cafes." CR>)>)
+          (T
+           <TELL "You use the loo, ">
+           <COND (,LOO-ONCE <TELL "sitting down; you're getting used to it.">)
+                 (T <SETG LOO-ONCE T> <TELL "sitting down, which is new, and turns out to be fine.">)>
+           <CRLF>
+           <COND (<==? ,PERIOD 1> <CHANGE-PAD>)>)>
+    <RTRUE>>
+
+<ROUTINE CHANGE-PAD ()
+    <COND (<N==? ,PERIOD 1> <TELL "There's nothing to change." CR>)
+          (<NOT <LOO-HERE?>> <TELL "Not here! Find a toilet." CR>)
+          (<AND <IN? ,PAD-PACKET ,PLAYER> <G? ,PADS 0>>
+           <SETG PADS <- ,PADS 1>>
+           <SETG PROT ,PAD-TURNS>
+           <SETG OVERDUE 0>
+           <TELL "You change your pad: peel, fold, wrap, bin, new one, wings. Mika's way. (" N ,PADS " left.)" CR>)
+          (T
+           <SETG PROT 15>
+           <SETG OVERDUE 0>
+           <TELL "You've nothing to change into. You fold up a thick wad of toilet paper, as every girl in history has done at least once, and make a note to buy pads. (Kusuri-ya, or SunnyMart.)" CR>)>>
+
+<ROUTINE LIGHT-BOTTOM? ()
+    <OR <WORN? ,SUNDRESS> <WORN? ,PLEATED> <WORN? ,GOWN>>>
+
+;"Called every turn from I-CLOCK"
+<ROUTINE PERIOD-TICK ()
+    <COND (<N==? ,PERIOD 1> <RFALSE>)>
+    <COND (<G? ,PROT 0>
+           <SETG PROT <- ,PROT 1>>
+           <COND (<0? ,PROT>
+                  <CRLF>
+                  <TELL "(It's been a few hours. You need to change: find a toilet.)" CR>)>)
+          (T
+           <SETG OVERDUE <+ ,OVERDUE 1>>
+           <COND (<==? ,OVERDUE 15>
+                  <CRLF>
+                  <COND (<WORN? ,PERIOD-KNICKERS>
+                         <TELL "You realise you're overdue a change, and that the period knickers have been quietly doing their job. You love them. You'd marry them." CR>)
+                        (<LIGHT-BOTTOM?>
+                         <TELL "You feel it before you see it: warm, and then cold, and then the sinking feeling. You check. It's there, a small dark stain on the back of your " D <OR <WORN-IN-SLOT ,SL-DRESS> <WORN-IN-SLOT ,SL-BOTTOM>> ". Dark bottoms, Mika said. Of course she did. You hold your bag behind you and walk very carefully. It happens to everyone, Mika said. EVERYONE. (Find a toilet, and change.)" CR>)
+                        (T
+                         <TELL "A warm, sinking moment. You check, and... it's on your knickers, but your clothes are dark enough. Phew. Find a toilet." CR>)>)>)>
+    <COND (<G? ,RELIEF 0> <SETG RELIEF <- ,RELIEF 1>>)
+          (T
+           <SETG CRAMP-T <+ ,CRAMP-T 1>>
+           <COND (<0? <MOD ,CRAMP-T 20>>
+                  <CRLF>
+                  <COND (<0? <MOD ,CRAMP-T 40>>
+                         <TELL "The ache low in your stomach wrings itself out like a dishcloth, again. You stop, and breathe, and wait for it to pass." CR>)
+                        (T
+                         <TELL "A cramp, like a fist closing inside you. You fold over for a moment. (A painkiller, a hot-water bottle, or a hot bath would help.)" CR>)>)>)>>
+
+;"Called from NEW-DAY"
+<ROUTINE PERIOD-MORNING ()
+    <COND (<==? ,DAY ,PERIOD-DAY>
+           <SETG PERIOD 1>
+           <TELL "You wake up with a dull ache low in your stomach, as though someone is wringing it out like a dishcloth, and a sticky, sinking feeling, and you look, and." CR CR "Oh." CR CR "OH." CR CR>
+           <TELL "Mika is at your door before you've finished shouting. She takes one look and goes into Big Sister Mode, which you have never seen before: calm, quick and enormously kind." CR CR>
+           <TELL "Pads from the bathroom cabinet, and how they go. A painkiller, with toast first. The old hot-water bottle with the bear cover. Change it every few hours. Dark bottoms for a few days, unless you like living dangerously. \"And if it goes wrong,\" she says, \"it goes wrong, and you tie a jacket round your waist, and it happens to everyone. Everyone.\"" CR CR>
+           <TELL "Then she makes you hot chocolate, at seven in the morning, and sits on the end of your bed, and says, \"Welcome to the club,\" and you don't know whether to laugh or cry, so you do both." CR CR>
+           <TELL "(Mika has given you a packet of pads, two painkillers, and the hot-water bottle, and you're wearing a pad. Use a toilet to change every few hours. The cramps will last today and tomorrow.)" CR CR>
+           <MOVE ,PAD-PACKET ,PLAYER>
+           <SETG PADS <- ,PADS 1>>
+           <SETG PILLS 2>
+           <MOVE ,PILL-STRIP ,PLAYER>
+           <MOVE ,HOT-BOTTLE ,PLAYER>
+           <SETG PROT ,PAD-TURNS>
+           <SETG RELIEF 10>)
+          (<==? ,DAY <+ ,PERIOD-DAY 1>>
+           <SETG PROT 0>
+           <SETG OVERDUE 0>
+           <TELL "Day two. The ache is waiting for you when you wake up, and it's worse, and the first thing you do is change. Mika, without a word, puts a hot chocolate and a painkiller by your bed and goes back to bed herself." CR CR>
+           <COND (<L? ,PILLS 2> <SETG PILLS <+ ,PILLS 1>> <MOVE ,PILL-STRIP ,PLAYER>)>
+           <SETG PADS <- ,PADS 1>>
+           <COND (<L? ,PADS 0> <SETG PADS 0>)>
+           <SETG PROT ,PAD-TURNS>)
+          (<==? ,DAY <+ ,PERIOD-DAY 2>>
+           <SETG PERIOD 2>
+           <SETG SCORE <+ ,SCORE 5>>
+           <TELL "It's over, for this month. You feel about twenty kilos lighter, and absurdly proud of yourself." CR CR>)>>
+
+<ROUTINE PERIOD-TALK (WHO)
+    <COND (<==? .WHO ,MIKA>
+           <COND (<==? ,PERIOD 0>
+                  <TELL "\"When it comes, you'll know,\" says Mika. \"Pads are in the bathroom cabinet, Kusuri-ya sells more, and painkillers are your friend. And chocolate. Mostly chocolate.\"" CR>)
+                 (<==? ,PERIOD 1>
+                  <TELL "\"Change every few hours, painkiller BEFORE it gets bad, hot-water bottle, bath, dark bottoms,\" Mika counts off on her fingers. \"And chocolate. And if anyone at uni asks why you're grumpy, you say 'cramps' and watch every man in the room leave.\"" CR>)
+                 (T <TELL "\"You survived your first one,\" says Mika. \"Only four hundred more to go. I'm KIDDING. Mostly.\"" CR>)>)
+          (<==? .WHO ,SATO>
+           <TELL "\"First one? Pads to start: easy, and you can see how it's going. Painkillers before it gets bad, not after. And a hot-water bottle. Tea. Rest. No one should be brave about it, dear.\"" CR>)
+          (<==? .WHO ,YUI>
+           <COND (<AND <==? ,PERIOD 1> <NOT ,YUI-PADS>>
+                  <SETG YUI-PADS T>
+                  <SETG PADS <+ ,PADS 3>>
+                  <MOVE ,PAD-PACKET ,PLAYER>
+                  <TELL "Yui doesn't say a word. She just unzips the inside pocket of her bag and slides three pads across to you under the desk, as smoothly as passing a note. \"Always carry spares,\" she whispers. \"Somebody did that for me once.\" (You have " N ,PADS " pads.)" CR>)
+                 (T <TELL "\"Hot-water bottle,\" says Yui seriously, \"and a sad film, and you're allowed to cry at the sad film. That's the rule.\"" CR>)>)
+          (<==? .WHO ,KENJI>
+           <TELL "Kenji goes red to the ears. \"I, uh. My sister says chocolate,\" he says. \"I can get you chocolate. Do you want chocolate? I'm going to get you chocolate.\"" CR>)
+          (<==? .WHO ,KURODA>
+           <TELL "\"Prostaglandins,\" says Professor Kuroda, without looking up. \"Ibuprofen inhibits their synthesis. Take it with food. Go away.\" It's the kindest thing he has ever said to you." CR>)
+          (<==? .WHO ,CHOUCHOU>
+           <TELL "\"Oh, HONEY.\" Chouchou steers you to a chair by the radiator and brings you a heat pack and a cocoa with a heart on it. \"On the house. Sparkle tomorrow.\"" CR>
+           <SETG RELIEF 30>)
+          (<==? .WHO ,KANZAKI>
+           <TELL "\"Black,\" says Ms. Kanzaki. \"This week, you wear black. That is not fashion advice. That is wisdom.\"" CR>)
+          (T <TELL D .WHO " looks embarrassed and changes the subject." CR>)>>
+
+<OBJECT PERIOD-KNICKERS
+    (IN PHARMACY)
+    (DESC "pair of period knickers")
+    (SYNONYM KNICKERS PANTS UNDERWEAR)
+    (ADJECTIVE PERIOD BLACK SENSIBLE)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 4) (LOOK 0) (PRICE 15)
+    (GDESC "Period knickers. The big black sensible ones, with a lining that apparently holds a whole teacup. You'd never have believed it.")
+    (ACTION GARMENT-F)>
+
+;"==========================================================================="
 ;" Midnight, and the end"
 ;"==========================================================================="
 
@@ -1886,6 +2885,7 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
            <COND (<IN? ,BLUE-CAPSULE ,DRESSER> <MOVE ,BLUE-CAPSULE ,PLAYER>)>)>
     <COND (<IN? ,BLUE-CAPSULE ,PLAYER>
            <SETG MIDNIGHT T>
+           <FSET ,DRESSER ,OPENBIT>
            <TELL "MIDNIGHT" CR CR>
            <TELL "The moon is full over Sakuragaoka. In your room, in your pyjamas, you hold the blue capsule up to the window, and it glows." CR CR>
            <TELL "Who will you be in the morning? SWALLOW the capsule, and be Kenta again; or PUT it in the DRESSER, and stay Kana." CR>)
