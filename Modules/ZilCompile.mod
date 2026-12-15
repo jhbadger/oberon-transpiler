@@ -4834,11 +4834,34 @@ END IsLocationProperty;
 PROCEDURE IsWordProperty(name: ARRAY OF CHAR): BOOLEAN;
 BEGIN RETURN (name = "SYNONYM") OR (name = "ADJECTIVE") OR (name = "PLURAL") END IsWordProperty;
 
+(* TRUE if name is one of the <DIRECTIONS ...> atoms *)
+PROCEDURE IsDeclaredDirection(name: ARRAY OF CHAR): BOOLEAN;
+VAR i: INTEGER;
+BEGIN
+  i := 0;
+  WHILE i < ZilModel.nDirections DO
+    IF (ZilModel.directions[i].kind = ZilObj.KAtom)
+       & (ZilModel.directions[i].atomText = name) THEN RETURN TRUE END;
+    INC(i)
+  END;
+  RETURN FALSE
+END IsDeclaredDirection;
+
 (* A direction property like (NORTH TO CELLAR) is a complex PROPDEF pattern,
-   recognised here by the TO/PER/SORRY keywords real source uses. *)
-PROCEDURE IsDirectionProperty(body: ZilObj.Zo): BOOLEAN;
+   recognised here by the TO/PER/SORRY keywords real source uses. The bare
+   message form (NORTH "The door is locked.") has no keyword, but it must
+   still be laid out as an NEXIT: through the ordinary value path it became
+   a lone string WORD, which is the right length for V3's NEXIT (2) but in
+   V4+ is the length of a UEXIT, so V-WALK and MAP-DIRECTIONS took the
+   string's address for a room number. *)
+PROCEDURE IsDirectionProperty(name: ARRAY OF CHAR; body: ZilObj.Zo): BOOLEAN;
 VAR p: ZilObj.Zo;
 BEGIN
+  IF (body # NIL) & (body.first # NIL) & (body.first.kind = ZilObj.KString)
+     & ((body.rest = NIL) OR (body.rest.first = NIL))
+     & IsDeclaredDirection(name) THEN
+    RETURN TRUE
+  END;
   p := body;
   WHILE (p # NIL) & (p.first # NIL) DO
     IF p.first.kind = ZilObj.KAtom THEN
@@ -5199,7 +5222,7 @@ BEGIN
             END;
             body := body.rest
           END
-        ELSIF ~IsPseudoProperty(nm) & ~IsDirectionProperty(p.first.rest) THEN
+        ELSIF ~IsPseudoProperty(nm) & ~IsDirectionProperty(nm, p.first.rest) THEN
           k := RegisterProp(nm);
           IF k < 0 THEN Err("CompileObjects: too many properties"); RETURN FALSE END
         END
@@ -5442,7 +5465,7 @@ BEGIN
         IF (p.first.kind = ZilObj.KList) & (p.first.first # NIL)
            & (p.first.first.kind = ZilObj.KAtom)
            & (p.first.first.atomText = propNameTab[k]) THEN
-        IF IsDirectionProperty(p.first.rest) THEN
+        IF IsDirectionProperty(propNameTab[k], p.first.rest) THEN
           (* a direction property is laid out by the DIRECTIONS PROPDEF, not
              by its value list *)
           IF ~EmitDirectionProp(propNameTab[k], p.first.rest, o.name.atomText) THEN
