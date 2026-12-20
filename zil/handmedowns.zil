@@ -124,9 +124,16 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 <CONSTANT SL-DRESS 3>
 <CONSTANT SL-KNICKERS 4>
 <CONSTANT SL-BRA 5>
+<CONSTANT SL-HAIR 6>
+<CONSTANT SL-NECK 7>
+<CONSTANT SL-EARS 8>
 
 <ROUTINE RAINY? ()
-    <EQUAL? ,DAY 3 5 6>>
+    <EQUAL? ,DAY 3 6>>
+
+;"Friday is dry, but windy"
+<ROUTINE WINDY? ()
+    <==? ,DAY 5>>
 
 <ROUTINE OUTDOORS? ()
     <EQUAL? ,HERE ,HEIGHTS ,ALLEY ,MAIN-STREET ,LOWER-STREET ,PARK ,STATION-ROAD>>
@@ -351,6 +358,10 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
                  (T <TELL "Dr. Ishida is still going." CR>)>)
           (T
            <SETG SAT-LECTURE .L>
+           <COND (<AND ,ESSAY-DONE <NOT ,ESSAY-HANDED> <IN? ,ESSAY ,PLAYER> <0? <AFTERNOON-LECTURE?>>>
+                  <SETG ESSAY-HANDED T>
+                  <REMOVE ,ESSAY>
+                  <TELL "On your way in, you put Kenta's essay on Dr. Ishida's desk. He picks it up, reads the last line, and looks at you over it for slightly too long. \"Tell your cousin,\" he says, \"that this is the best thing he has written.\"" CR CR>)>
            <TELL "You slide into your usual seat in the fourth row, the one with FRAG scratched into the desk, which you did in first term and have never admitted to.">
            <COND (<AND <IN? ,KENJI ,HERE> <IN? ,YUI ,HERE> <1? <AFTERNOON-LECTURE?>>>
                   <TELL " Kenji is on your left, already slumped; Yui is on your right, already taking notes in three colours. For an hour Professor Hayashi takes you through limits, gently and without mercy. Kenji draws a graph that tends towards a cartoon of Hayashi as x approaches infinity. Yui underlines \"epsilon\" in green, then in pink, to be safe.">)
@@ -426,10 +437,14 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
            <SETG SOAKED T>
            <CRLF>
            <TELL "The rain finds you in a few steps: down your collar, into your shoes, through everything you're wearing. You are soaked." CR>)>
-    <COND (<==? ,PHASE ,PH-MORNING> <RFALSE>)>
+    <SETG TURNS <+ ,TURNS 1>>
+    <COND (<MIKA-BOWS> <SET R T>)>
+    <COND (<MIKA-QUIET> <SET R T>)>
+    <COND (<GUST> <SET R T>)>
+    <COND (<==? ,PHASE ,PH-MORNING> <RETURN .R>)>
     <SETG PHASE-TURNS <+ ,PHASE-TURNS 1>>
     ;"A lecture starting or ending interrupts WAIT"
-    <SET R <CHECK-LECTURES>>
+    <COND (<CHECK-LECTURES> <SET R T>)>
     <COND (<==? ,PHASE ,PH-DAY>
            <COND (<==? ,PHASE-TURNS 60> <CRLF> <SET-PHASE ,PH-EVENING>)>)
           (<==? ,PHASE ,PH-EVENING>
@@ -519,15 +534,33 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     <FSET ,PYJAMAS ,WORNBIT>
     <TELL "You fall asleep the moment your head touches the pillow." CR CR>
     <TELL "*** " <GET ,DAY-NAMES ,DAY> " ***" CR CR>
-    <COND (<RAINY?>
+    <COND (<WINDY?>
+           <TELL "The wind is rattling the window in its frame, and the cherry tree outside is thrashing about like it's at a concert. Mika, passing your door: \"Windy! If you wear a skirt today, hold onto it.\"" CR CR>)
+          (<RAINY?>
            <TELL "Rain drums on the window. Down in the street, umbrellas bob past like jellyfish." CR CR>)
           (<==? ,DAY 7>
            <TELL "The sky is clear and blue, and there are petals on your windowsill. Tonight is Sakura Night, and at midnight the moon is full." CR CR>)
           (T
            <TELL "Sunlight through the curtains, and the smell of Mika burning toast." CR CR>)>
+    <TANUKI-SIGN>
     <PERIOD-MORNING>
     <PLACE-PEOPLE>
     <V-LOOK>>
+
+;"Each morning, a small sign that the tanuki is keeping an eye on you"
+<ROUTINE TANUKI-SIGN ()
+    <COND (<==? ,DAY 2>
+           <TELL "There's something in the pocket of your pyjamas: a single green leaf, folded in half, the kind tanuki put on their heads in the old stories. You didn't put it there. The window was shut." CR CR>)
+          (<==? ,DAY 3>
+           <TELL "There are small muddy pawprints across your windowsill. On the inside of the glass. Three floors up. Mika comes in to look, says \"Oh, how SWEET, he visits!\" and is no help at all." CR CR>)
+          (<==? ,DAY 4>
+           <TELL "On your desk, weighed down with an energy-drink can, is a slip of paper in old-fashioned brushwork: EVEN MONKEYS FALL FROM TREES. Underneath, where a signature would go, is a pawprint." CR CR>)
+          (<==? ,DAY 5>
+           <TELL "On the doormat, when Mika opens the door for the milk, is a can of melon soda, still cold, from a brand you've never seen: a tanuki in a straw hat on the label, and, in small print, BEST BEFORE THE FULL MOON. Mika drinks it before you can stop her. \"Delicious,\" she says. \"Tell him thank you.\"" CR CR>)
+          (<==? ,DAY 6>
+           <TELL "Another slip of paper on your desk, in the same brushwork: FALL DOWN SEVEN TIMES, GET UP EIGHT. And under it, smaller, as if added later: IT IS ONLY A COAT. WHY IS EVERYONE SO WORRIED ABOUT THE COAT. Then a pawprint." CR CR>)
+          (<==? ,DAY 7>
+           <TELL "On your pillow, when you lift your head, is one perfect pink petal, and a leaf, side by side, as if somebody couldn't decide which to leave and left both." CR CR>)>>
 
 <ROUTINE V-SLEEP ()
     <COND (<N==? ,HERE ,YOUR-ROOM>
@@ -537,6 +570,10 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
           (<==? ,DAY 7>
            <COND (,MIDNIGHT <CHOOSE-GIRL>)
                  (T <MIDNIGHT-SCENE>)>)
+          (<MIRROR-SCENE?>
+           <MIRROR-SCENE>
+           <CRLF>
+           <NEW-DAY>)
           (T <NEW-DAY>)>>
 
 <ROUTINE V-WAIT-FOR ()
@@ -605,8 +642,8 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 
 <ROUTINE RAIN-FORECAST ()
     <TELL "Rain forecast: ">
-    <COND (<L=? ,DAY 3> <TELL "Wednesday, Friday and Saturday">)
-          (<L=? ,DAY 5> <TELL "Friday and Saturday">)
+    <COND (<L=? ,DAY 3> <TELL "Wednesday and Saturday (Friday dry, but very windy)">)
+          (<L=? ,DAY 5> <TELL "Saturday">)
           (<==? ,DAY 6> <TELL "tonight, and then not again before the moon">)
           (T <TELL "none">)>
     <TELL ". The machine comes out on rainy nights, after nine.">>
@@ -740,10 +777,12 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 <CONSTANT GARMENTS
     <LTABLE TEE HOODIE JEANS BLOUSE PLEATED LONG-SKIRT SUNDRESS LBD BUNNY-TEE GOWN
             BRIEFS BOW-BRIEFS STRIPES BOYSHORTS SPORTS-BRA WHITE-BRA PINK-BRA
-            LACE-BRA LACE-KNICKERS SLIP-DRESS PERIOD-KNICKERS>>
+            LACE-BRA LACE-KNICKERS SLIP-DRESS PERIOD-KNICKERS
+            MOCHI-KNICKERS BOW-BANDEAU BOW-SKIRT HAIR-BOW NECK-BOW
+            MOCHI-BRA HEART-TEE HEART-SKIRT HEART-EARRINGS>>
 
 ;"A plain number: ZILF's DO takes a form as its end bound to be an exit test"
-<CONSTANT NGARMENTS 21>
+<CONSTANT NGARMENTS 30>
 
 <ROUTINE CHANGING-OK? ()
     <EQUAL? ,HERE ,YOUR-ROOM ,SECOND-CHANCE ,LADIES ,PETAL ,BATHROOM>>
@@ -1109,6 +1148,199 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (GDESC "Princess Seren's Moonveil gown, from Starfall Online: silver and white, with a cape like a sheet of moonlight and stars embroidered on the hem. Somebody made it for a contest and never wore it. It's exactly your size.")
     (ACTION GARMENT-F)>
 
+<OBJECT MOCHI-KNICKERS
+    (IN SECOND-CHANCE)
+    (DESC "pair of Mochi-Neko knickers")
+    (SYNONYM KNICKERS PANTIES UNDERWEAR)
+    (ADJECTIVE MOCHI NEKO MOCHI-NEKO KITTEN KITTY CAT PINK)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 4) (LOOK 0) (PRICE 16)
+    (GDESC "Pink knickers with a Mochi-Neko kitten on the front: the round white one, with the little paws, looking up at you with enormous eyes. Still with the shop tag on. Goro has folded them very small and is not looking at you.")
+    (ACTION GARMENT-F)>
+
+<OBJECT MOCHI-BRA
+    (IN SECOND-CHANCE)
+    (DESC "Mochi-Neko bra")
+    (SYNONYM BRA)
+    (ADJECTIVE MOCHI NEKO MOCHI-NEKO KITTEN KITTY CAT PINK)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 5) (LOOK 0) (PRICE 24)
+    (GDESC "A pink bra with a little Mochi-Neko kitten on each cup, to match the knickers. Two kittens, looking up at you with enormous eyes. Goro has put it in a paper bag before you've even decided.")
+    (ACTION GARMENT-F)>
+
+;"The heart set: three pieces"
+<OBJECT HEART-TEE
+    (IN SECOND-CHANCE)
+    (DESC "cropped heart tee")
+    (SYNONYM TEE T-SHIRT SHIRT TSHIRT TOP)
+    (ADJECTIVE CROPPED CROP WHITE HEART RED)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 1) (LOOK 2) (PRICE 18)
+    (GDESC "A cropped white T-shirt with a red heart on the front. It stops a good way above where your old T-shirts stopped.")
+    (ACTION GARMENT-F)>
+
+<OBJECT HEART-SKIRT
+    (IN SECOND-CHANCE)
+    (DESC "red heart skirt")
+    (SYNONYM SKIRT)
+    (ADJECTIVE RED SKATER HEART WHITE)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 2) (LOOK 2) (PRICE 26)
+    (GDESC "A red skater skirt with a white heart on it. Short, and very twirly.")
+    (ACTION GARMENT-F)>
+
+<OBJECT HEART-EARRINGS
+    (IN SECOND-CHANCE)
+    (DESC "pair of heart earrings")
+    (SYNONYM EARRINGS EARRING)
+    (ADJECTIVE LITTLE RED HEART)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 8) (LOOK 0) (PRICE 10)
+    (GDESC "Little red heart earrings, clip-on, which is just as well.")
+    (ACTION GARMENT-F)>
+
+<ROUTINE HEART-SET? ()
+    <AND <WORN? ,HEART-TEE> <WORN? ,HEART-SKIRT> <WORN? ,HEART-EARRINGS>>>
+
+<GLOBAL HEART-QUIP <>>
+
+;"The bow set: four pieces, and Mika will notice"
+<OBJECT BOW-BANDEAU
+    (IN SECOND-CHANCE)
+    (DESC "pink bandeau with a bow")
+    (SYNONYM BANDEAU TOP)
+    (ADJECTIVE PINK BOW LITTLE TUBE)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 1) (LOOK 2) (PRICE 18)
+    (GDESC "A pink bandeau top with a little bow in the middle. It would be quite a lot of you, out in the world.")
+    (ACTION GARMENT-F)>
+
+<OBJECT BOW-SKIRT
+    (IN SECOND-CHANCE)
+    (DESC "pink skirt with a big bow")
+    (SYNONYM SKIRT)
+    (ADJECTIVE PINK FLARED BIG BOW)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 2) (LOOK 2) (PRICE 28)
+    (GDESC "A short pink flared skirt with a big bow at the waist. It flares a LOT. It would twirl beautifully. It would also do whatever the wind told it to.")
+    (ACTION GARMENT-F)>
+
+<OBJECT HAIR-BOW
+    (IN SECOND-CHANCE)
+    (DESC "pink hair bow")
+    (SYNONYM BOW RIBBON)
+    (ADJECTIVE PINK SATIN HAIR)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 6) (LOOK 0) (PRICE 10)
+    (GDESC "A big pink satin bow for your hair, on a clip.")
+    (ACTION GARMENT-F)>
+
+<OBJECT NECK-BOW
+    (IN SECOND-CHANCE)
+    (DESC "pink neck bow")
+    (SYNONYM BOW RIBBON CHOKER)
+    (ADJECTIVE PINK SATIN NECK)
+    (FLAGS WEARBIT TAKEBIT)
+    (SLOT 7) (LOOK 0) (PRICE 9)
+    (GDESC "A pink satin ribbon to tie round your neck in a bow. Goro says it goes with the skirt and the bandeau and the hair bow, \"if you're going to do it, do it properly.\"")
+    (ACTION GARMENT-F)>
+
+<ROUTINE BOW-SET? ()
+    <AND <WORN? ,BOW-BANDEAU> <WORN? ,BOW-SKIRT> <WORN? ,HAIR-BOW> <WORN? ,NECK-BOW>>>
+
+<GLOBAL BOW-QUIP <>>
+
+;"Mika, one quiet evening later in the week, at home"
+<GLOBAL MIKA-TALKED <>>
+
+<ROUTINE MIKA-QUIET ()
+    <COND (<OR ,MIKA-TALKED <N==? ,HERE ,FLAT> <NOT <IN? ,MIKA ,HERE>>
+               <L? ,DAY 4> <G? ,DAY 6> <L? ,PHASE ,PH-EVENING>>
+           <RFALSE>)>
+    <SETG MIKA-TALKED T>
+    <CRLF>
+    <TELL "Mika is sitting at the low table with two cups of tea and no magazines, which is how you know it's serious. She pushes one cup towards you." CR CR>
+    <TELL "\"When Mum and Dad were working all the time,\" she says, \"I walked you to school. Six years. I did your lunches. I taught you to tie your shoes, and you never got it, you still do the bunny ears.\" She smiles into her tea. \"And I used to think, if I had a sister, we could do all the stuff. Clothes, and hair, and talking about boys on the stairs. I had it all planned. For twenty years.\"" CR CR>
+    <TELL "She turns the cup round in her hands. \"I know I've been making a fuss. I suppose I always wanted a little sister. But I don't want you to think you have to be someone I imagined.\"" CR CR>
+    <TELL "\"So.\" She looks at you properly, the way she hasn't all week, as if she's only just noticed you're there. \"What do YOU like? Not what I like on you. You.\"" CR CR>
+    <TELL "You don't have a whole answer. You tell her some of it. She listens to all of it, and doesn't hold anything up against you to see if it fits, and when you've finished she says, \"Good. Keep finding out. I'll still be here,\" and then, because she can't help it, \"but the sundress really does suit you.\"" CR>
+    <RTRUE>>
+
+;"Mika, the first time she sees the whole bow set"
+<ROUTINE MIKA-BOWS ()
+    <COND (<AND <NOT ,BOW-QUIP> <IN? ,MIKA ,HERE> <BOW-SET?>>
+           <SETG BOW-QUIP T>
+           <CRLF>
+           <TELL "Mika sees you and claps both hands over her mouth. \"Bows!\" she says. \"Bow in your hair, bow round your neck, bow on your skirt, bow on your... little sister, you're a PRESENT. Who are you for? Tell me. TELL me.\"" CR>
+           <RTRUE>)
+          (<AND <NOT ,HEART-QUIP> <IN? ,MIKA ,HERE> <HEART-SET?>>
+           <SETG HEART-QUIP T>
+           <CRLF>
+           <TELL "\"Hearts!\" says Mika. \"Hearts on your shirt, hearts on your skirt, hearts in your EARS. You're a valentine. I'm taking a photo. Hold still.\"" CR>
+           <RTRUE>)>
+    <RFALSE>>
+
+;"==========================================================================="
+;" The wind: outdoors on a windy day, in a skirt"
+;"==========================================================================="
+
+<GLOBAL GUST-TURN 0>
+<GLOBAL TURNS 0>
+
+;"How much the wind can do with what you're wearing: 0 nothing, up to 4"
+<ROUTINE SKIRT-RISK ("AUX" D B)
+    <COND (<WORN? ,PYJAMAS> <RETURN 0>)>
+    <SET D <WORN-IN-SLOT ,SL-DRESS>>
+    <SET B <WORN-IN-SLOT ,SL-BOTTOM>>
+    <COND (<==? .D ,GOWN> 1)
+          (<EQUAL? .D ,SUNDRESS ,LBD> 2)
+          (<==? .D ,SLIP-DRESS> 2)
+          (<==? .B ,BOW-SKIRT> 4)
+          (<==? .B ,HEART-SKIRT> 3)
+          (<==? .B ,PLEATED> 3)
+          (<==? .B ,LONG-SKIRT> 1)
+          (T 0)>>
+
+<ROUTINE GUST ("AUX" RISK K)
+    <SET RISK <SKIRT-RISK>>
+    <COND (<OR <0? .RISK> <NOT <WINDY?>> <NOT <OUTDOORS?>>
+               <==? ,PHASE ,PH-NIGHT>
+               <L? ,TURNS ,GUST-TURN>
+               <G? <RANDOM 100> 12>>
+           <RFALSE>)>
+    <SETG GUST-TURN <+ ,TURNS 12>>
+    <CRLF>
+    ;"Saved: the longer the skirt, the likelier"
+    <COND (<G? <RANDOM 5> .RISK>
+           <COND (<1? .RISK>
+                  <TELL "A gust comes down the street and tugs at your skirt, which is far too long and heavy to do anything but flap. You feel, briefly, very wise." CR>)
+                 (<1? <RANDOM 2>>
+                  <TELL "A gust comes down the street and grabs at your skirt. You clamp it down with both hands, just in time, like you've been doing it all your life." CR>)
+                 (T
+                  <TELL "The wind whips round the corner. Your hand's on your skirt before you've even thought about it. Nobody sees a thing." CR>)>
+           <RTRUE>)>
+    <COND (<1? <RANDOM 2>>
+           <TELL "A gust comes down the street, gets under your skirt, and sends it straight up round your waist like a parachute. ">)
+          (T
+           <TELL "The wind whips round the corner and your skirt goes UP. All of it. You stand there for one long, very public second before you get it down. ">)>
+    <SET K <WORN-IN-SLOT ,SL-KNICKERS>>
+    <COND (<==? .K ,MOCHI-KNICKERS> <TELL "The whole street gets a good look at your Mochi-Neko kitten. It looks back.">)
+          (<==? .K ,LACE-KNICKERS> <TELL "Black lace, in broad daylight. A delivery man drops a parcel.">)
+          (<==? .K ,PERIOD-KNICKERS> <TELL "The big black period knickers. Of all the days. Of ALL the days.">)
+          (<==? .K ,BOYSHORTS> <TELL "Grey boyshorts. Honestly, it could have been a lot worse.">)
+          (<==? .K ,BOW-BRIEFS> <TELL "Pink, with a tiny bow. Someone behind you says \"aww\". That's somehow worse.">)
+          (<==? .K ,STRIPES> <TELL "Blue-and-white stripes, like a flag. A very small flag. Flown in public.">)
+          (.K <TELL "White cotton, for everyone. It could have been worse. You can't think how, just now.">)
+          (T <TELL "And you aren't wearing any knickers. There is a very long silence on the street, and then a lady with a pram says, kindly, \"Oh, love.\"">)>
+    <CRLF>
+    <COND (<IN? ,MIKA ,HERE>
+           <TELL "Mika steps in front of you like a bodyguard. \"Nothing to see! Move along!\"" CR>)
+          (<IN? ,KENJI ,HERE>
+           <TELL "Kenji turns the colour of a tomato and becomes extremely interested in a lamppost." CR>)
+          (<IN? ,YUI ,HERE>
+           <TELL "Yui squeaks and holds the back of your skirt down for you, which is sweet, and also too late." CR>)>
+    <RTRUE>>
+
 ;"==========================================================================="
 ;" Home: your room"
 ;"==========================================================================="
@@ -1124,7 +1356,10 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 
 <ROUTINE YOUR-ROOM-F (RARG)
     <COND (<==? .RARG ,M-LOOK>
-           <TELL "Your room in Mika's flat: a futon-sized bed, a desk buried in energy-drink cans and a gaming laptop with a Starfall Online sticker, and, against the wall, a white dresser (">
+           <TELL "Your room in Mika's flat: a futon-sized bed, a desk buried in energy-drink cans and a gaming laptop with a Starfall Online sticker">
+           <COND (<IN? ,PINK-CAPSULE ,DESK>
+                  <TELL " (and, next to the laptop, the empty pink capsule that started all this)">)>
+           <TELL ", and, against the wall, a white dresser (">
            <COND (<FSET? ,DRESSER ,OPENBIT> <TELL "open">) (T <TELL "shut">)>
            <TELL ") with a long mirror beside it that Mika carried in on the first morning. The dresser used to hold three T-shirts. It doesn't any more. The door to the rest of the flat is south." CR>)>>
 
@@ -1186,7 +1421,9 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     (ACTION MIRROR-F)>
 
 <ROUTINE MIRROR-F ()
-    <COND (<VERB? EXAMINE SEARCH>
+    <COND (<AND <VERB? EXAMINE SEARCH> <MIRROR-SCENE?>>
+           <MIRROR-SCENE>)
+          (<VERB? EXAMINE SEARCH>
            <DESCRIBE-ME>)>>
 
 <ROUTINE DESCRIBE-ME ()
@@ -1205,6 +1442,9 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
            <COND (<WORN-IN-SLOT ,SL-BRA> <TELL A <WORN-IN-SLOT ,SL-BRA>>)
                  (T <TELL "no bra">)>
            <TELL ".">)>
+    <COND (<WORN-IN-SLOT ,SL-HAIR> <TELL " In your hair: " A <WORN-IN-SLOT ,SL-HAIR> ".">)>
+    <COND (<WORN-IN-SLOT ,SL-NECK> <TELL " Round your neck: " A <WORN-IN-SLOT ,SL-NECK> ".">)>
+    <COND (<WORN-IN-SLOT ,SL-EARS> <TELL " In your ears: " A <WORN-IN-SLOT ,SL-EARS> ".">)>
     <COND (,SOAKED <TELL " You're also soaked to the skin.">)>
     <CRLF>>
 
@@ -1231,6 +1471,9 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     <COND (<VERB? EXAMINE>
            <TELL "Your laptop, open on the Starfall Online login screen. Your character, a tank called Ironbark, is level 80. In the last week you've logged in once, and the girl's voice that said \"pulling now\" over voice chat made Kenji go quiet for a full minute.">
            <COND (<IN? ,PINK-CAPSULE ,DESK> <TELL " Next to the laptop sits the empty pink capsule.">)>
+           <COND (<NOT ,READ-INBOX> <TELL " In the corner of the screen, a little envelope is blinking: unread mail.">)>
+           <COND (<IN? ,ESSAY ,DESK> <TELL " Under the cans are some printed pages: your Rome essay, half done.">)>
+           <COND (<IN? ,POEMS ,DESK> <TELL " And there's a slim book of poems that isn't yours.">)>
            <CRLF>)
           (<VERB? TURN-ON>
            <TELL "Not now. Kenji would want to raid, and you'd have to talk." CR>)>>
@@ -1248,6 +1491,108 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
            <TELL "The empty pink capsule that did this. It says MIRACLE GACHA on it, with a drawing of a winking tanuki. It still smells faintly of cherries. Someone clever might know what was in it." CR>)
           (<VERB? EAT> <TELL "It's empty. And look what happened last time." CR>)
           (<VERB? OPEN> <TELL "It pops open: empty, except for a faint smell of cherries." CR>)>>
+
+;"Kenta's unfinished life: things he left lying about"
+
+<GLOBAL READ-INBOX <>>
+<GLOBAL ESSAY-DONE <>>
+<GLOBAL ESSAY-HANDED <>>
+<GLOBAL POEMS-RETURNED <>>
+
+<OBJECT INBOX
+    (IN YOUR-ROOM)
+    (DESC "unread mail")
+    (SYNONYM MAIL EMAIL EMAILS INBOX MESSAGE MESSAGES ENVELOPE)
+    (ADJECTIVE UNREAD LITTLE)
+    (FLAGS NDESCBIT NARTICLEBIT READBIT)
+    (ACTION INBOX-F)>
+
+<ROUTINE INBOX-F ()
+    <COND (<VERB? READ EXAMINE OPEN>
+           <SETG READ-INBOX T>
+           <TELL "Two messages for Kenta." CR CR>
+           <TELL "One is from Dr. Ishida: \"Kenta, your Rome essay has not arrived, and neither have you. I have given you until Friday, because you are the only student who laughs at the allotment jokes. Get well. Finish the sentence. I.\"">
+           <COND (<IN? ,ESSAY ,DESK> <TELL " (The essay is on the desk. You could FINISH it.)">)>
+           <CRLF> <CRLF>
+           <TELL "The other is a whisper from Starfall Online, forwarded to your email because you haven't logged in. It's from Kenji's healer, Mossleaf: \"ironbark where are you. guild keeps asking, i said flu. i ran the swamp dungeon with a pug tank and we wiped six times. he doesnt even taunt. come back whenever ok. i'll keep healing whoever shows up.\"" CR>
+           <RTRUE>)>>
+
+<OBJECT ESSAY
+    (IN DESK)
+    (DESC "Rome essay")
+    (SYNONYM ESSAY ASSIGNMENT PAGES PAPER)
+    (ADJECTIVE ROME HISTORY UNFINISHED PRINTED HALF)
+    (FLAGS TAKEBIT READBIT)
+    (ACTION ESSAY-F)>
+
+<ROUTINE ESSAY-F ()
+    <COND (<VERB? READ EXAMINE>
+           <COND (,ESSAY-DONE
+                  <TELL "\"The Decline of Rome: Causes and Consequences,\" by Kenta, for Dr. Ishida. Three thousand words, finished, in two different moods. The name at the top is still Kenta's." CR>)
+                 (T
+                  <TELL "\"The Decline of Rome: Causes and Consequences,\" by Kenta, for Dr. Ishida. Twelve hundred words of three thousand, and it stops in the middle of a sentence: \"The Empire did not fall so much as\". You read it twice. You have no idea how that sentence was going to end." CR>)>)>>
+
+<SYNTAX FINISH OBJECT = V-WRITE>
+<SYNTAX WRITE OBJECT = V-WRITE>
+<VERB-SYNONYM WRITE TYPE>
+
+<ROUTINE V-WRITE ()
+    <COND (<N==? ,PRSO ,ESSAY> <TELL "That doesn't need finishing." CR>)
+          (,ESSAY-DONE <TELL "It's finished. You'd only make it worse." CR>)
+          (<N==? ,HERE ,YOUR-ROOM> <TELL "You'll need the laptop on your desk at home." CR>)
+          (<L? ,PHASE ,PH-EVENING> <TELL "Not now. That's an evening job, with the door shut." CR>)
+          (T
+           <SETG ESSAY-DONE T>
+           <MOVE ,ESSAY ,PLAYER>
+           <TELL "You clear the cans off the desk and sit down with Kenta's essay. His notes make sense to you, which is a relief, and then don't, which is stranger: you can remember writing them, but not what you were thinking." CR CR>
+           <TELL "Your tea has gone cold by the time you get to the end, and the sentence that stopped is the last thing you fix. \"The Empire did not fall so much as change, slowly and then all at once, into something its founders would not have recognised, which went on calling itself Rome anyway.\"" CR CR>
+           <TELL "You print it. The name at the top is still Kenta's. You leave it there. (Dr. Ishida takes essays at his morning lecture.)" CR>)>>
+
+<OBJECT POEMS
+    (IN DESK)
+    (DESC "book of poems")
+    (SYNONYM BOOK POEMS POETRY NOTE)
+    (ADJECTIVE SLIM POETRY YUI'S LIBRARY)
+    (FLAGS TAKEBIT READBIT)
+    (ACTION POEMS-F)>
+
+<ROUTINE POEMS-F ()
+    <COND (<VERB? READ EXAMINE OPEN>
+           <TELL "A slim library book of poems. In February Yui pushed it across the desk to the boy who lent her pens and said, \"You'll like the third one,\" which was the only whole sentence she ever said to him. The third poem is about a heron standing in a flooded rice field in the rain, waiting for nothing in particular. Folded inside is a note in Yui's round handwriting: \"Did you like the third one? Y.\" You never answered it. You did like it. You read it again now, and find that you still do, though not, perhaps, in quite the same way." CR>)>>
+
+;"Giving the poems back to Yui"
+<ROUTINE RETURN-POEMS ()
+    <REMOVE ,POEMS>
+    <COND (<NOT ,POEMS-RETURNED>
+           <SETG POEMS-RETURNED T>
+           <SETG YUI-LOVE <+ ,YUI-LOVE 1>>)>
+    <COND (,YUI-TOLD
+           <TELL "Yui takes the book and holds it against her chest. \"You kept it,\" she says. \"Did you like the third one?\" You tell her yes: then, and now. She looks at you for a long moment, as if she's checking something against her notes. \"So that's the same,\" she says quietly. \"I wondered what would be.\" Then: \"Is it the same because you're still him? Or because you'd like it anyway?\" Neither of you knows. She seems to like that better than an answer." CR>)
+          (T
+           <TELL "\"My poems!\" Yui turns the book over. \"I lent this to Kenta. Did he give it to you?\" You say he asked you to bring it back, and that he said he liked the third one. Yui goes very pink. \"He never said,\" she says. \"He never said anything at all.\" She puts the note in her pocket without reading it, as if she already knows what it says." CR>)>>
+
+;"A quiet night with the mirror, once, in the middle of the week"
+<GLOBAL MIRROR-SEEN <>>
+
+<ROUTINE MIRROR-SCENE? ()
+    <AND <NOT ,MIRROR-SEEN> <==? ,HERE ,YOUR-ROOM> <==? ,PHASE ,PH-NIGHT>
+         <G=? ,DAY 3> <L=? ,DAY 6>>>
+
+<ROUTINE MIRROR-SCENE ("AUX" L)
+    <SETG MIRROR-SEEN T>
+    <SET L <OUTFIT-LOOK>>
+    <TELL "The flat is quiet. Mika's television mutters through the wall, and then stops. You turn off the big light and leave the desk lamp on, and the girl in the long mirror does the same." CR CR>
+    <TELL "You stand there for a while. Nobody needs anything from you. Nobody is watching." CR CR>
+    <COND (<==? .L ,LK-BOYISH>
+           <TELL "You're in Kenta's old clothes, and you try to remember what Kenta's voice sounded like: not the words, just the sound of it, coming out of you. You can almost do it. Almost.">)
+          (<EQUAL? .L ,LK-CUTE ,LK-ELEGANT ,LK-COSPLAY>
+           <TELL "You look at what you're wearing and wonder whether you'd still have chosen it if nobody were ever going to see. You turn to one side, and then the other, and find you don't know, and that you'd quite like to.">)
+          (<OR ,READ-INBOX <NOT <IN? ,POEMS ,DESK>>>
+           <TELL "You think about the heron in Yui's poem, and about Ironbark, standing in the swamp dungeon taking hits for everyone. Kenta liked both of those things. You wonder whether Kana likes them too, or whether she's only remembering that she used to.">)
+          (T
+           <TELL "You open your mouth to say something to her, and for a moment you can't remember what it was going to be.">)>
+    <CRLF> <CRLF>
+    <TELL "Then the moment passes, the way they do. The girl in the mirror yawns when you do." CR>>
 
 ;"==========================================================================="
 ;" Home: Mika's flat"
@@ -1337,10 +1682,15 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
            <TELL "Mika tilts her head at your outfit, opens her mouth, and closes it again. \"Brave,\" she says.">)>
     <CRLF>>
 
+<GLOBAL YUKATA-SHOWN <>>
+
 <ROUTINE MIKA-F ()
     <COND (<==? ,WINNER ,MIKA> <ORDER ,MIKA>)
           (<VERB? EXAMINE>
            <TELL "Your big sister Mika: twenty-three, works at Petal Boutique, fashionable to the point of danger. She has always, always wanted a little sister, and is enjoying this far more than is decent." CR>)
+          (<AND <VERB? TALK-TO> <NOT ,YUKATA-SHOWN> <EQUAL? ,DAY 5 6>>
+           <SETG YUKATA-SHOWN T>
+           <TELL "Mika holds up a new yukata against herself: navy blue, with little white rabbits leaping across it. \"For Sunday! I bought it on my lunch break. Do you want to coordinate? I've got a pink one with the same rabbits that would fit you. Matching sisters.\" She pauses. \"Or not matching. Your choice. But matching.\"" CR>)
           (<VERB? TALK-TO>
            <COND (<==? ,DAY 7> <TELL "\"Sakura Night!\" says Mika. \"Lanterns on the river at nine. Have you asked anyone? Ask someone, little sister.\"" CR>)
                  (<==? ,CURE 0> <TELL "\"You still have that capsule thing?\" says Mika. \"Show it to someone clever. Professor Kuroda, in chemistry. He's terrifying, but he's clever.\"" CR>)
@@ -1358,6 +1708,8 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
           (<AND <VERB? ASK-ABOUT TELL-ABOUT> <==? ,PRSO ,MIKA>>
            <COND (<EQUAL? ,PRSI ,PERIOD-TOPIC ,PAD-PACKET ,PILL-STRIP> <PERIOD-TALK ,MIKA>)
                  (<==? ,PRSI ,TRUTH> <TELL "\"I already know, silly,\" says Mika. \"I was there. I screamed.\"" CR>)
+                 (<AND <==? ,PRSI ,TANUKI-TOPIC> <G=? ,CURE 3>>
+                  <TELL "\"A little raccoon dog in a big hat who sells sweets in the rain and leaves you notes?\" Mika clasps her hands. \"That's ADORABLE. Can we keep him? I'd knit him a scarf.\"" CR>)
                  (<==? ,PRSI ,TANUKI-TOPIC> <TELL "\"Tanuki? Old Mrs. Sato at Kusuri-ya knows every story in Sakuragaoka,\" says Mika. \"Ask her.\"" CR>)
                  (<==? ,PRSI ,CAPSULE-TOPIC ,PINK-CAPSULE> <TELL "\"Show it to Professor Kuroda,\" says Mika. \"Chemistry lab, on campus. He's terrifying, but he's clever.\"" CR>)
                  (<==? ,PRSI ,BLUE-CAPSULE> <TELL "\"Your choice,\" says Mika quietly. \"Not mine.\"" CR>)
@@ -1374,9 +1726,31 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
 ;"==========================================================================="
 
 <ROUTINE SKY ()
+    <SKY-WEATHER>
+    <FESTIVAL-PREP>>
+
+;"The town getting ready for Sakura Night, a little more each day"
+<ROUTINE FESTIVAL-PREP ()
+    <COND (<G=? ,DAY 7> <RTRUE>)
+          (<EQUAL? ,HERE ,MAIN-STREET ,LOWER-STREET>
+           <COND (<L=? ,DAY 2> <TELL " A man on a ladder is stringing paper lanterns along the arcade, a few at a time.">)
+                 (<L=? ,DAY 4> <TELL " Pink paper lanterns hang all along the arcade now, unlit, swaying, and every shop window has a SAKURA NIGHT poster.">)
+                 (T <TELL " The lanterns along the arcade are up and tested, and the shops are selling yukata, fans and little paper boats for the river. Everyone you pass is talking about Sunday.">)>)
+          (<==? ,HERE ,PARK>
+           <COND (<L=? ,DAY 2> <TELL " A council van is parked under the trees, unloading coils of wire.">)
+                 (<L=? ,DAY 4> <TELL " Men on ladders are hanging lantern wire between the cherry trees along the river.">)
+                 (T <TELL " Stalls are going up along the riverbank: takoyaki, candied apples, goldfish scooping, and a shooting gallery with a tanuki plushie as first prize. Someone is testing a loudspeaker. \"Hello. Hello. Sakura Night. Hello.\"">)>)
+          (<==? ,HERE ,STATION-ROAD>
+           <COND (<G=? ,DAY 5> <TELL " There's a banner across the road now: SAKURA NIGHT, SUNDAY, LANTERNS AT NINE.">)>)
+          (<==? ,HERE ,HEIGHTS>
+           <COND (<G=? ,DAY 4> <TELL " Someone has hung a tiny paper lantern round the stone tanuki's neck.">)>)>>
+
+<ROUTINE SKY-WEATHER ()
     <COND (<RAINY?>
            <COND (<==? ,PHASE ,PH-NIGHT> <TELL " Rain pours through the streetlights, and the gutters run like rivers.">)
                  (T <TELL " Rain is falling, steady and grey, and the petals are plastered to the pavement.">)>)
+          (<AND <WINDY?> <N==? ,PHASE ,PH-NIGHT>>
+           <TELL " The wind is up, shaking the cherry trees, and petals are going past sideways. A day to keep one hand on your skirt.">)
           (<==? ,PHASE ,PH-NIGHT> <TELL " It's night, and the streetlights make pink clouds of the cherry trees.">)
           (<==? ,PHASE ,PH-EVENING> <TELL " The evening sky is pink and lilac, and the lamps are coming on.">)
           (T <TELL " Cherry blossom drifts down over everything, like slow pink snow.">)>>
@@ -1809,6 +2183,10 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
           (<AND <VERB? TELL-ABOUT ASK-ABOUT> <==? ,PRSO ,KENJI>> <KENJI-TOPIC>)>>
 
 <ROUTINE KENJI-TALK ("AUX" L)
+    <COND (<AND ,KENJI-TOLD <NOT ,KENJI-AFTER> <G? ,DAY ,KENJI-TOLD-DAY>>
+           <SETG KENJI-DAY ,DAY>
+           <KENJI-AFTERWARDS>
+           <RTRUE>)>
     <COND (<NOT ,KENJI-MET>
            <SETG KENJI-MET T>
            <SETG KENJI-DAY ,DAY>
@@ -1896,10 +2274,15 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
                          <SETG YUI-PUDDING T>
                          <SETG YUI-LOVE <+ ,YUI-LOVE 2>>)>
                   <TELL "Yui's eyes light up. \"Custard pudding? How did you know?\" She eats it in tiny careful spoonfuls, to make it last, and tells you about the library cat, who is called Professor, and who sleeps on the poetry." CR>)
+                 (<==? ,PRSO ,POEMS> <RETURN-POEMS>)
                  (T <TELL "Yui smiles and shakes her head." CR>)>)
           (<AND <VERB? TELL-ABOUT ASK-ABOUT> <==? ,PRSO ,YUI>> <YUI-TOPIC>)>>
 
 <ROUTINE YUI-TALK ("AUX" L)
+    <COND (<AND ,YUI-TOLD <NOT ,YUI-AFTER> <G? ,DAY ,YUI-TOLD-DAY>>
+           <SETG YUI-DAY ,DAY>
+           <YUI-AFTERWARDS>
+           <RTRUE>)>
     <COND (<NOT ,YUI-MET>
            <SETG YUI-MET T>
            <SETG YUI-DAY ,DAY>
@@ -1962,14 +2345,86 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     <TELL "You tell " D .WHO " everything: the rain, the machine, the pink sweet, who you were. It all comes out in a rush." CR CR>
     <COND (<==? .WHO ,KENJI>
            <SETG KENJI-TOLD T>
+           <SETG KENJI-TOLD-DAY ,DAY>
            <SETG KENJI-LOVE <+ ,KENJI-LOVE 3>>
            <TELL "Kenji laughs. Then he stops laughing, because you've told him about the raid in second year when he healed for six hours with a fever and made you swear never to tell anyone. Nobody else knows about that. Nobody." CR CR>
            <TELL "\"Kenta?\" he says. \"KENTA?\" He sits down on the floor, right there. \"That's why you hold aggro like that,\" he says faintly. \"Nobody holds aggro like that.\" And then, much worse: \"Wait. I told you you looked NICE.\"" CR>)
           (T
            <SETG YUI-TOLD T>
+           <SETG YUI-TOLD-DAY ,DAY>
            <SETG YUI-LOVE <+ ,YUI-LOVE 3>>
            <TELL "Yui doesn't laugh. She listens to every word, with her book shut on her finger, the way she listens to a story she's decided to believe." CR CR>
            <TELL "\"You're Kenta,\" she says at last. \"The boy who lent me pens.\" She looks at you for a long time. \"I'm glad I know your name properly now. Both of them.\"" CR>)>>
+
+;"The day after you tell them, each of them comes back to it, in their own way.
+  Kenji has to square the friend he lost with the one in front of him; Yui wants
+  to know what carried over."
+<GLOBAL KENJI-TOLD-DAY 0>
+<GLOBAL YUI-TOLD-DAY 0>
+<GLOBAL KENJI-AFTER <>>
+<GLOBAL YUI-AFTER <>>
+<GLOBAL ASKED-BY <>>
+<GLOBAL YOUR-ANSWER 0>
+
+<ROUTINE KENJI-AFTERWARDS ()
+    <SETG KENJI-AFTER T>
+    <SETG ASKED-BY ,KENJI>
+    <TELL "Kenji has clearly been rehearsing jokes all night. \"So do I call you Kenta, or Kana, or Ironbark,\" he says, \"or do I just shout TAUNT and see who turns round.\" He does three more. They get worse. Then he runs out, and sits looking at his hands." CR CR>
+    <TELL "\"I miss him,\" he says. \"Is that weird? You're right here. But I miss Thursday nights, and you on voice going 'pulling now' in that stupid flat voice, and me going 'I've got you.' I keep thinking, if I just log in, he'll be there.\" He looks at you sideways. \"Can I ask you something? You don't have to answer.\"" CR CR>
+    <TELL "\"When the moon thing happens. Are you hoping to go back? Or are you just afraid you're supposed to?\"" CR CR>
+    <TELL "(You could say HOPING, or AFRAID, or UNSURE.)" CR>>
+
+<ROUTINE YUI-AFTERWARDS ()
+    <SETG YUI-AFTER T>
+    <SETG ASKED-BY ,YUI>
+    <TELL "Yui has brought a list. Of course she has: a page torn out of her notebook, in three colours." CR CR>
+    <TELL "\"I'm sorry,\" she says. \"I just want to understand. Do you remember the poem I lent you? The heron one?\" You do. \"Do you still like it?\" You do. She ticks something off. \"And you still don't like coriander. And you still hold your pen like that.\" Tick, tick. Then she stops, and looks at the next question for a long time." CR CR>
+    <TELL "\"Is there anything you like now that you didn't before? Something that's just yours?\" She doesn't wait for an answer. \"I don't mind which one's the real one,\" she says. \"I don't think books have a real edition. I just want to know who I'm talking to, so I can keep talking to them.\"" CR CR>
+    <TELL "She folds up the list. \"One more. When the moon comes. Are you hoping to go back, or are you afraid you're supposed to?\"" CR CR>
+    <TELL "(You could say HOPING, or AFRAID, or UNSURE.)" CR>>
+
+<SYNTAX HOPING = V-HOPING>
+<VERB-SYNONYM HOPING HOPE HOPEFUL>
+<SYNTAX AFRAID = V-AFRAID>
+<VERB-SYNONYM AFRAID SCARED>
+<SYNTAX DUNNO = V-DUNNO>
+<SYNTAX UNSURE = V-DUNNO>
+<VERB-SYNONYM UNSURE IDK>
+
+<ROUTINE ANSWER-OK? ()
+    <COND (<AND ,ASKED-BY <IN? ,ASKED-BY ,HERE>> <RTRUE>)>
+    <TELL "Nobody's asked you anything. Not out loud." CR>
+    <RFALSE>>
+
+<ROUTINE ANSWERED (N)
+    <SETG YOUR-ANSWER .N>
+    <COND (<==? ,ASKED-BY ,KENJI> <SETG KENJI-LOVE <+ ,KENJI-LOVE 1>>)
+          (T <SETG YUI-LOVE <+ ,YUI-LOVE 1>>)>
+    <SETG ASKED-BY <>>>
+
+<ROUTINE V-HOPING ()
+    <COND (<NOT <ANSWER-OK?>> <RTRUE>)
+          (<==? ,ASKED-BY ,KENJI>
+           <TELL "\"Hoping,\" you say. Kenji nods slowly. \"Okay. Okay. Then I'll be on voice, Thursday. I'll be there either way, you know. I'll heal whoever shows up.\" He bumps your shoulder with his. It's the most he's touched you all week." CR>)
+          (T
+           <TELL "\"Hoping,\" you say. Yui writes it down, and then crosses it out, gently, as if it isn't hers to keep. \"Then I hope too,\" she says. \"For you. Not for me. I'd like to keep talking to whoever's there.\"" CR>)>
+    <ANSWERED 1>>
+
+<ROUTINE V-AFRAID ()
+    <COND (<NOT <ANSWER-OK?>> <RTRUE>)
+          (<==? ,ASKED-BY ,KENJI>
+           <TELL "\"Afraid,\" you say, and it's a relief to say it. Kenji is quiet for a long time. \"Yeah,\" he says. \"Me too. Of what I'd say if you stayed. Of what I'd say if you didn't.\" He laughs, badly. \"Healers worry. It's the job.\"" CR>)
+          (T
+           <TELL "\"Afraid,\" you say. Yui nods as if that's the answer she expected, and the one she'd have given. \"Supposed to is a terrible reason,\" she says. \"In every book I've ever read, supposed to is the villain.\"" CR>)>
+    <ANSWERED 2>>
+
+<ROUTINE V-DUNNO ()
+    <COND (<NOT <ANSWER-OK?>> <RTRUE>)
+          (<==? ,ASKED-BY ,KENJI>
+           <TELL "\"I don't know,\" you say. \"Honestly. I don't know.\" Kenji lets out a breath. \"Good,\" he says. \"I mean, not good. But if you'd known, I'd have been worried. Nobody knows anything. I don't know what spec to play half the time.\"" CR>)
+          (T
+           <TELL "\"I don't know,\" you say. Yui smiles, properly, for the first time today. \"That's the most honest thing anyone's said to me all week,\" she says, and writes it at the bottom of the list, and underlines it." CR>)>
+    <ANSWERED 3>>
 
 <ROUTINE ASK-OUT (WHO "AUX" LOVE)
     <SET LOVE <COND (<==? .WHO ,KENJI> ,KENJI-LOVE) (T ,YUI-LOVE)>>
@@ -1980,7 +2435,12 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
           (<==? ,DAY 7>
            <TELL "\"It's tonight!\" says " D .WHO ". \"I'm here, aren't I?\"" CR>)
           (<L? .LOVE 4>
-           <TELL "\"Sakura Night? Everyone goes,\" says " D .WHO ". \"Maybe I'll see you there.\" It isn't a yes. Not yet." CR>)
+           <TELL "\"Sakura Night? Everyone goes,\" says " D .WHO ". ">
+           <COND (<==? .WHO ,KENJI>
+                  <TELL "\"The engineering club makes a giant dragon lantern every year, and every year it sinks. I go to watch it sink.\"">)
+                 (T
+                  <TELL "\"I always look for the ones from the primary school. The children write their wishes on them, and the spelling is wonderful.\"">)>
+           <TELL " Then: \"Maybe I'll see you there.\" It isn't a yes. Not yet." CR>)
           (T
            <SETG DATE .WHO>
            <COND (<==? .WHO ,KENJI>
@@ -2291,6 +2751,19 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
            <SETG CURE 3>
            <SETG SCORE <+ ,SCORE 5>>)>>
 
+;"Mrs. Sato's own tanuki story: her mother's cousin Haru"
+<GLOBAL SATO-TOLD <>>
+
+<ROUTINE SATO-STORY ()
+    <COND (,SATO-TOLD
+           <TELL "\"Haruko used to say the tanuki never cheated anybody,\" says Mrs. Sato. \"He just doesn't understand why it's hard. To him, it's only a coat.\" She pours you another cup of tea you didn't notice her making." CR>
+           <RTRUE>)>
+    <SETG SATO-TOLD T>
+    <TELL "Mrs. Sato puts the kettle on behind the counter and doesn't say anything until the tea is made." CR CR>
+    <TELL "\"My mother had a cousin called Haru,\" she says. \"A fisherman's boy, all elbows. One wet April he put a hundred yen in a machine that wasn't there the day before, and in the morning there was a girl in his bed, and his mother screamed, and his sister was delighted.\" She looks at you over her glasses, and you look at your tea." CR CR>
+    <TELL "\"Haru saved up the ten thousand. It took all month. On the last night before the full moon she went to the alley in the rain with the money in her hand, and she stood in front of that machine until it was light, and she never pressed the button. I don't know why. I don't think she did either.\"" CR CR>
+    <TELL "\"Haruko ran the tobacconist's on Station Road for fifty years. She taught me to ride a bicycle. Was she happy? Most days. Like anyone.\" Mrs. Sato sips her tea. \"People always ask whether the tanuki can give them their old life back. Nobody ever asks whether their old life will still be waiting for them when they get there.\"" CR>>
+
 <ROUTINE SATO-F ()
     <COND (<==? ,WINNER ,SATO> <ORDER ,SATO>)
           (<VERB? EXAMINE>
@@ -2304,15 +2777,19 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
                  (T <TELL "\"Keep it, dear,\" says Mrs. Sato." CR>)>)
           (<AND <VERB? ASK-ABOUT TELL-ABOUT> <==? ,PRSO ,SATO>>
            <COND (<EQUAL? ,PRSI ,PERIOD-TOPIC ,PAD-PACKET ,PILL-STRIP> <PERIOD-TALK ,SATO>)
+                 (<AND <G=? ,CURE 3>
+                       <EQUAL? ,PRSI ,TANUKI-TOPIC ,CAPSULE-TOPIC ,PINK-CAPSULE ,STATUE ,BLUE-CAPSULE ,KENTA-TOPIC>>
+                  <SATO-STORY>)
                  (<EQUAL? ,PRSI ,TANUKI-TOPIC ,CAPSULE-TOPIC ,PINK-CAPSULE ,STATUE>
-                  <TELL "\"The tanuki of Sakuragaoka? Oh, dear. My mother used to say: on rainy nights he sets up his machine in the alley behind Sakura Heights, after nine. A new you is a hundred yen. Your old self costs more: ten thousand, she said, though prices go up. And it has to be by the full moon, or it sticks. Ask him yourself, if you find him. He likes a chat. He likes a sweet.\"" CR>
+                  <TELL "\"The tanuki of Sakuragaoka? Oh, dear. My mother used to say: on rainy nights he sets up his machine in the alley behind Sakura Heights, after nine. A new you is a hundred yen. Your old self costs more: ten thousand, she said, though prices go up. And it has to be by the full moon, or it sticks. Ask him yourself, if you find him. He likes a chat. He likes a sweet.\"" CR CR>
+                  <TELL "She pauses with her hand on a drawer. \"There's more to it than prices, mind. Ask me again some time, when I've got the kettle on.\"" CR>
                   <LEARN-LEGEND>)
                  (<==? ,PRSI ,RAIN-TOPIC>
                   <TELL "\"My knees say ">
                   <RAIN-FORECAST>
                   <TELL "\" She pats her knees. \"They're never wrong.\"" CR>)
                  (<==? ,PRSI ,TRUTH> <TELL "Mrs. Sato listens, and nods, and doesn't seem surprised at all. \"Ask me about the TANUKI, dear,\" she says." CR>)
-                 (<EQUAL? ,PRSI ,FESTIVAL ,NIGHT-TOPIC> <TELL "\"Sakura Night! I met my husband under the lanterns,\" says Mrs. Sato. \"He was a terrible dancer. Fifty-one years.\"" CR>)
+                 (<EQUAL? ,PRSI ,FESTIVAL ,NIGHT-TOPIC> <TELL "\"My first Sakura Night, I was six,\" says Mrs. Sato, \"and I leaned out so far to push my lantern off that I went in after it. My father fished me out by the collar. I'd made a wish, you see, and I wanted to make sure it went.\" She smiles. \"Twelve years later I met my husband under the lanterns. He was a terrible dancer. Fifty-one years. So I suppose it went.\"" CR>)
                  (T <TELL "\"At my age, dear, I've forgotten more than that,\" says Mrs. Sato." CR>)>)>>
 
 <ROOM LOWER-STREET
@@ -2360,6 +2837,8 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
            <COND (<==? ,PRSI ,GOWN>
                   <TELL "\"Princess Seren's Moonveil gown,\" says Goro. \"From that game. Somebody made it for a cosplay contest and never wore it. Four thousand yen, and it took her a year.\"" CR>)
                  (<==? ,PRSI ,BUNNY-TEE> <TELL "\"Twelve hundred,\" says Goro. \"It wants a cute skirt.\"" CR>)
+                 (<EQUAL? ,PRSI ,FESTIVAL ,NIGHT-TOPIC>
+                  <TELL "Goro smiles. \"There was a girl who bought a yukata here every April for five years,\" he says. \"A different one each time, and she never went. Every year she'd say, next year. Last spring she came in and sold me all five.\" He shows you a rail at the back: five yukata, in five colours. \"Said she'd finally gone, and found out she only needed the one she was wearing.\"" CR>)
                  (T <TELL "Goro shrugs a big, slow shrug." CR>)>)>>
 
 <ROOM PARK
@@ -3130,6 +3609,12 @@ A ZIL adaptation of the tile RPG. Type HELP for help.">
     <COND (<AND <OR <G=? ,YUI-LOVE 4> ,YUI-TOLD>
                 <NOT <AND <==? ,ANSWER 3> <==? ,ANSWERER ,YUI>>>>
            <TELL CR "Yui is your best friend now: books, pudding, and long talks about nothing." CR>)>
+    <COND (,ESSAY-HANDED
+           <TELL CR "Kenta's essay on Rome gets the highest mark in the year. Dr. Ishida reads the last sentence aloud to the next year's students, and doesn't say who wrote it." CR>)>
+    <COND (,POEMS-RETURNED
+           <TELL CR "The book of poems goes back to the library at last, with Yui's note still in it. Professor the cat sleeps on it for a week." CR>)>
+    <COND (,SATO-TOLD
+           <TELL CR "Every April, Mrs. Sato leaves a sprig of cherry blossom by the stone tanuki at the corner of Sakura Heights, for Haruko. This year there are two." CR>)>
     <COND (,HIRED
            <TELL CR "You keep the job at SunnyMart. Mr. Tanaka makes you shift leader by summer." CR>)>
     <COND (,GOT-GRANT
