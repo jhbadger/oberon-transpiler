@@ -1127,6 +1127,35 @@ END VarName;
    (only SymConstant/SymLabel/SymObject are addable), so accepting it here
    would just move the error later. STRING values need a .GSTR/.STR
    definition to point at and are left for the strings slice. *)
+(* TRUE if some object lists `name` in its FLAGS. Tables are laid out
+   before CompileObjects has registered any flag, so a table that names a
+   flag (verbs.zil's debugging FLAG-NAMES, built from KNOWN-FLAGS) found
+   nothing through FindFlagIdx. The flag's symbol is defined later in the
+   same .zap, and the assembler resolves it then, as it does routine labels. *)
+PROCEDURE ObjectDeclaresFlag(name: ARRAY OF CHAR): BOOLEAN;
+VAR i: INTEGER; p, body: ZilObj.Zo;
+BEGIN
+  i := 0;
+  WHILE i < ZilModel.nObjects DO
+    p := ZilModel.objects[i].props;
+    WHILE (p # NIL) & (p.first # NIL) DO
+      IF (p.first.kind = ZilObj.KList) & (p.first.first # NIL)
+         & ZilObj.IsAtomNamed(p.first.first, "FLAGS") THEN
+        body := p.first.rest;
+        WHILE (body # NIL) & (body.first # NIL) DO
+          IF (body.first.kind = ZilObj.KAtom) & (body.first.atomText = name) THEN
+            RETURN TRUE
+          END;
+          body := body.rest
+        END
+      END;
+      p := p.rest
+    END;
+    INC(i)
+  END;
+  RETURN FALSE
+END ObjectDeclaresFlag;
+
 PROCEDURE ConstantTextRaw(z: ZilObj.Zo; VAR s: ARRAY OF CHAR): BOOLEAN;
 VAR name, propNm: ARRAY 64 OF CHAR; strTmp: ARRAY 4096 OF CHAR; punctText: ARRAY 4 OF CHAR;
     i: INTEGER; punctCh: CHAR;
@@ -1170,6 +1199,12 @@ BEGIN
        GLOBAL-CHECK both read it directly (`,LOW-DIRECTION`) to know where
        a room's direction properties stop and its ordinary ones begin. *)
     IF name = "LOW-DIRECTION" THEN Strings.Copy(name, s); RETURN TRUE END;
+    (* VOCAB is the dictionary's own address: EmitVocab labels the table
+       VOCAB::, and the original defines the constant the same way
+       (PrepareVocabConstant). The debugging verbs' PRINT-MATCHING-WORD walks
+       the dictionary through ,VOCAB; without this it compiled as a VOCAB=0
+       equate that collided with the label. *)
+    IF name = "VOCAB" THEN Strings.Copy(name, s); RETURN TRUE END;
     IF FindRoutineIdx(name) >= 0 THEN Strings.Copy(name, s); RETURN TRUE END;
     IF FindObjectIdx(name) >= 0 THEN Strings.Copy(name, s); RETURN TRUE END;
     IF FindConstantIdx(name) >= 0 THEN Strings.Copy(name, s); RETURN TRUE END;
@@ -1179,6 +1214,10 @@ BEGIN
        original reaches these the same way: DefineFlag/DefineProperty each
        add a Constants entry. *)
     IF FindFlagIdx(name) >= 0 THEN Strings.Copy(name, s); RETURN TRUE END;
+    IF ObjectDeclaresFlag(name) THEN
+      IF ~ZilModel.BitSynonymOf(name, s) THEN Strings.Copy(name, s) END;
+      RETURN TRUE
+    END;
     (* a dictionary word is referenced by its W?NAME symbol, which the
        vocabulary table defines *)
     IF ZilModel.FindVocab(name) >= 0 THEN
@@ -3381,6 +3420,35 @@ END CompileOperandTo;
    or whether none did (a bare 0 is pushed as the "no clause matched, no
    ELSE" default, matching the original's `EmitStore(resultStorage,
    Game.Zero)`). *)
+(* Real zilf reads a FORM as a DO loop's end as an exit PREDICATE, tested
+   before each pass, not as a value to count up to. So <DO (I 1 <GET ,T 0>)>
+   leaves the loop as soon as the table's length is nonzero, i.e. at once,
+   and the body never runs. That is the documented semantics and library code
+   relies on it, so it is kept; but, as the original does (its warning 510),
+   say so when the end form is a builtin that produces a value or has no value
+   at all rather than a predicate, which is almost always a mistake. *)
+PROCEDURE WarnComplexDoEnd(endForm: ZilObj.Zo);
+VAR nm, zap: ARRAY 64 OF CHAR; nargs: INTEGER; store, suspect: BOOLEAN;
+BEGIN
+  IF (endForm = NIL) OR (endForm.kind # ZilObj.KForm) OR (endForm.first = NIL)
+     OR (endForm.first.kind # ZilObj.KAtom) THEN RETURN END;
+  Strings.Copy(endForm.first.atomText, nm);
+  IF IsValuePredBuiltin(nm) OR IsPredicateBuiltin(nm) THEN RETURN END;
+  suspect := (nm = "+") OR (nm = "-") OR (nm = "*") OR (nm = "/") OR (nm = "MOD")
+     OR (nm = "ORB") OR (nm = "BOR") OR (nm = "ANDB") OR (nm = "BAND")
+     OR (nm = "REST") OR (nm = "ZREST") OR (nm = "BACK") OR (nm = "ZBACK")
+     OR SimpleBuiltin(nm, zap, nargs, store);
+  IF suspect THEN
+    Out.ErrString("zilf: warning: possibly unintended complex DO loop condition (it should be a predicate): <");
+    Out.ErrString(nm); Out.ErrString(" ...>");
+    IF curRoutine[0] # 0X THEN
+      Out.ErrString(" [in routine "); Out.ErrString(curRoutine); Out.ErrString("]")
+    END;
+    Out.ErrString(" - to loop up to a computed value, store it in a local first");
+    Out.ErrLn
+  END
+END WarnComplexDoEnd;
+
 PROCEDURE CompileStmt(z: ZilObj.Zo; wantResult: BOOLEAN; VAR resultText: ARRAY OF CHAR): BOOLEAN;
 VAR headName: ARRAY 64 OF CHAR; opText, targetName: ARRAY 64 OF CHAR;
     strText, transText: ARRAY 4096 OF CHAR;
@@ -3587,6 +3655,7 @@ BEGIN
         Err("CompileStmt: DO expects a start and an end"); RETURN FALSE
       END;
       doEnd := doStart.rest.first;
+      IF (doEnd.kind = ZilObj.KForm) & ~IsVarRefForm(doEnd) THEN WarnComplexDoEnd(doEnd) END;
       doStep := NIL;
       IF (doStart.rest.rest # NIL) & (doStart.rest.rest.first # NIL) THEN
         doStep := doStart.rest.rest.first
@@ -4565,7 +4634,16 @@ BEGIN
   W("	; constants"); WLn;
   i := 0;
   WHILE i < ZilModel.nConstants DO
-    IF ConstantText(ZilModel.constants[i].value, text) THEN
+    IF (ZilModel.constants[i].name.atomText = "LAST-OBJECT") & (ZilModel.nObjects > 0) THEN
+      (* parser.zil declares <CONSTANT LAST-OBJECT <>> and leaves it to the
+         compiler to fill in, as the original does in PrepareConstantBuilders:
+         it is the highest object number. Objects are numbered 1..nObjects,
+         so that is their count. Left at 0, the debugging verbs' XTREE walked
+         no objects but 0, and OBJREF? rejected every #n reference. *)
+      FixText(ZilModel.nObjects, text);
+      W("	"); WSym(ZilModel.constants[i].name.atomText);
+      W("="); W(text); WLn
+    ELSIF ConstantText(ZilModel.constants[i].value, text) THEN
       W("	"); WSym(ZilModel.constants[i].name.atomText);
       W("="); W(text); WLn
     ELSE

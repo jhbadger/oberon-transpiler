@@ -2097,10 +2097,16 @@ BEGIN
        by CHTYPEing the value to the BYTE type; this port has no type
        system, so the width is recorded as a property on the value itself,
        which is where ZilCompile's table emitter looks for it. *)
-    IF (n < 1) OR (args[0].kind # ZilObj.KFix) THEN
-      RETURN Err("BYTE/WORD: expected a FIX")
+    (* A CHARACTER stands for its code: verbs.zil's debugging XTREE fills
+       its indent buffer with <ITABLE BYTE 80 <BYTE !\ >>, a table of spaces.
+       Rejecting it made every build with DEBUGGING-VERBS on fail. *)
+    IF (n >= 1) & (args[0].kind = ZilObj.KChar) THEN
+      ind := ZilObj.NewFix(args[0].charVal)
+    ELSIF (n < 1) OR (args[0].kind # ZilObj.KFix) THEN
+      RETURN Err("BYTE/WORD: expected a FIX or CHARACTER")
+    ELSE
+      ind := ZilObj.NewFix(args[0].fixVal)
     END;
-    ind := ZilObj.NewFix(args[0].fixVal);
     ZilObj.PutProp(ind, ZilObj.Intern("WIDTH "), ZilObj.Intern(name));
     RETURN MkVal(ind)
 
